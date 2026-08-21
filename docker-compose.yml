@@ -1,0 +1,25 @@
+services:
+  # Appen sjalv - pratar med din RIKTIGA databas pa NAS:en via .env.
+  web:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/var/www/html
+    env_file: .env
+    depends_on:
+      - test-db
+
+  # ENDAST for automatiska tester. Helt separat fran din riktiga ReceptDB
+  # sa att tester aldrig kan radera eller andra riktiga recept.
+  test-db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: ReceptDB_test
+      MARIADB_USER: app
+      MARIADB_PASSWORD: app
+      MARIADB_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
