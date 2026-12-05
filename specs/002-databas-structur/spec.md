@@ -1,0 +1,61 @@
+# Feature: Databasstruktur för ReceptDB
+
+## Avsikt
+Skapa en databas i MariaDB 10.11 (Synology NAS) för att lagra recept och associerade taggar. 
+Databasen ska stödja en många-till-många-relation mellan recept och taggar.
+
+## Begränsningar
+- Skriptet ska kunna köras direkt i **phpMyAdmin** eller som **fristående SQL-script**
+- Måste vara kompatibelt med **MariaDB 10.11**
+- Alla strängfält ska använda **utf8mb4** för full Unicode-stöd
+- Tabellnamn och kolumnnamn ska följa den struktur som beskrivs nedan
+- Använd **InnoDB** som lagringsmotor för alla tabeller
+
+## Databas
+- **Namn**: `ReceptDB`
+
+## Tabeller
+
+### 1. `recept`
+Tabell för att lagra receptinformation.
+
+| Kolumn | Datatyp | Beskrivning | Constraint |
+|--------|---------|-------------|------------|
+| receptid | INT | Unikt ID för varje recept | PRIMARY KEY, AUTO_INCREMENT |
+| URL | VARCHAR(2048) | URL till receptet på internet | NOT NULL |
+| notering | VARCHAR(1000) | Fritextnotering (max 1000 tecken) | - |
+| Namn | VARCHAR(30) | Namn på receptet | NOT NULL |
+| betyg | TINYINT | Betyg för receptet (1-5) | NOT NULL, DEFAULT 1, CHECK (1-5) |
+
+### 2. `recept_tags`
+Tabell för att lagra taggar som kan associeras med recept.
+
+| Kolumn | Datatyp | Beskrivning | Constraint |
+|--------|---------|-------------|------------|
+| tag_id | INT | Unikt ID för varje tagg | PRIMARY KEY, AUTO_INCREMENT |
+| tag_name | VARCHAR(30) | Namn på taggen | NOT NULL |
+| tag_description | VARCHAR(200) | Beskrivning av taggen (max 200 tecken) | - |
+
+### 3. `recept_tag_lista`
+Kopplingstabell för många-till-många-relationen mellan `recept` och `recept_tags`.
+
+| Kolumn | Datatyp | Beskrivning | Constraint |
+|--------|---------|-------------|------------|
+| recept_id | INT | Referens till recept.receptid | FOREIGN KEY, NOT NULL |
+| tag_id | INT | Referens till recept_tags.tag_id | FOREIGN KEY, NOT NULL |
+| PRIMARY KEY | - | - | (recept_id, tag_id) |
+
+## Foreign Key Constraints
+- `recept_tag_lista.recept_id` → `recept.receptid` (ON DELETE CASCADE)
+- `recept_tag_lista.tag_id` → `recept_tags.tag_id` (ON DELETE CASCADE)
+
+## Acceptanskriterier
+- Scriptet `database_init/init_database.sql` ska kunna köras utan fel i MariaDB 10.11
+- Alla tre tabeller ska skapas med korrekta kolumner och datatyper
+- Tabellen `recept` ska ha kolumnen `betyg` av typ TINYINT med DEFAULT 1
+- Kolumnen `betyg` ska ha en CHECK-constraint som säkerställer värden mellan 1 och 5
+- Försök att infoga ett betyg utanför intervallet 1-5 ska avvisas
+- Foreign key-relationer ska fungera korrekt
+- CASCADE-radering ska fungera (om ett recept raderas, ska kopplingarna i recept_tag_lista raderas automatiskt)
+- Tabellerna ska använda utf8mb4_unicode_ci som collation
+- Scriptet ska kunna köras flera gånger utan fel (IF NOT EXISTS)

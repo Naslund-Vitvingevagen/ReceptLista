@@ -1,0 +1,47 @@
+-- MariaDB SQL-script för att skapa ReceptDB-databasen
+-- Kan köras direkt i phpMyAdmin eller via MySQL-klient
+-- Kompatibelt med MariaDB 10.11 (Synology NAS)
+
+-- Skapa databas om den inte redan finns
+CREATE DATABASE IF NOT EXISTS ReceptDB
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE ReceptDB;
+
+-- Tabell för recept
+CREATE TABLE IF NOT EXISTS recept (
+    receptid INT NOT NULL AUTO_INCREMENT,
+    URL VARCHAR(2048) NOT NULL COMMENT 'URL till recept på internet',
+    notering VARCHAR(1000) COMMENT 'Fritextnotering (max 1000 tecken)',
+    Namn VARCHAR(30) NOT NULL COMMENT 'Namn på receptet',
+    betyg TINYINT NOT NULL DEFAULT 1 COMMENT 'Betyg (1-5)',
+    PRIMARY KEY (receptid),
+    CONSTRAINT chk_betyg CHECK (betyg BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tabell för taggar
+CREATE TABLE IF NOT EXISTS recept_tags (
+    tag_id INT NOT NULL AUTO_INCREMENT,
+    tag_name VARCHAR(30) NOT NULL COMMENT 'Namn på taggen',
+    tag_description VARCHAR(200) COMMENT 'Beskrivning av taggen (max 200 tecken)',
+    PRIMARY KEY (tag_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Många-till-många-kopplingstabellen mellan recept och taggar
+CREATE TABLE IF NOT EXISTS recept_tag_lista (
+    recept_id INT NOT NULL COMMENT 'Referens till recept.receptid',
+    tag_id INT NOT NULL COMMENT 'Referens till recept_tags.tag_id',
+    PRIMARY KEY (recept_id, tag_id),
+    FOREIGN KEY (recept_id) REFERENCES recept(receptid) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES recept_tags(tag_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Kommentarer för dokumentation
+-- Det här scriptet skapar:
+-- 1. Databasen ReceptDB (om den inte redan finns)
+-- 2. Tabellen 'recept' med fält för receptinformation (inkl. betyg 1-5)
+-- 3. Tabellen 'recept_tags' med fält för tagginformation
+-- 4. Kopplingstabellen 'recept_tag_lista' för många-till-många-relation
+-- All text lagras med utf8mb4 för full Unicode-stöd
+-- Betygskolumnen har en CHECK-constraint för att säkerställa värden 1-5
