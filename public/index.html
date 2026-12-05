@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ReceptDB</title>
+  <title>Näslunds Receptdatabas</title>
   <style>
     :root {
       --light-green: #e8f5e8;
@@ -15,13 +15,20 @@
     }
     * { box-sizing: border-box; }
     body {
-      background-color: #e0e0e0; /* grå ram runtom (tidigare mintgrön) */
+      background-color: #d0d0d0; /* grå ram runtom (tidigare mintgrön) */
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       margin: 0;
       padding: 1.5rem;
       color: var(--text-color);
     }
-    .container { max-width: 1100px; margin: 0 auto; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    /* Layout: vänsterkolumn med formulär+filter (1/3), högerkolumn med listan (2/3) */
+    .layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+    .left-col { flex: 1; min-width: 260px; }
+    .right-col { flex: 2; min-width: 0; }
+    .left-col .card { margin-bottom: 1.25rem; }
+    .left-col .filters { flex-direction: column; align-items: stretch; }
+    .left-col input[type="text"], .left-col input[type="url"] { width: 100%; }
     h1 { color: var(--dark-blue); margin: 0 0 1rem; }
     h2 { color: var(--dark-blue); font-size: 1.2rem; margin: 0 0 0.75rem; }
     .card {
@@ -42,8 +49,9 @@
       padding: 0.55rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer;
     }
     button:hover { filter: brightness(1.1); }
-    .tag-group { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: 420px; }
+    .tag-group { display: flex; flex-wrap: wrap; gap: 0.75rem; max-width: 420px; }
     .tag-group label { font-weight: 400; font-size: 0.9rem; }
+    #form-tags { margin-top: 0.6rem; } /* luft mellan "Taggar"-rubrik/knapp och ovalerna */
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
     th {
@@ -54,18 +62,53 @@
     tr:hover td { background: #f2f8ff; }
     .tag { display: inline-block; background: var(--light-green); border: 1px solid var(--dark-blue);
            color: var(--dark-blue); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8rem; margin: 0.1rem; }
+    /* Tagg-ovaler i formuläret: klickbar pill som byter färg vid val */
+    .tag-pill {
+      border: 1px solid var(--dark-blue); background: #fff; color: var(--dark-blue);
+      border-radius: 999px; padding: 0.3rem 0.9rem; cursor: pointer; font: inherit; font-size: 0.85rem;
+    }
+    .tag-pill:hover { background: #eef5ff; }
+    .tag-pill.selected { background: var(--dark-blue); color: #fff; }
     .error { color: #b00020; font-weight: 600; margin-top: 0.5rem; }
+    .actions a { margin-right: 0.6rem; white-space: nowrap; }
+    .actions .danger { color: #b00020; }
+    #cancel-edit { background: #888; margin-left: 0.5rem; }
+    .small-btn { padding: 0.25rem 0.7rem; font-size: 0.8rem; margin-left: 0.75rem; }
+    /* Popup (modal) för Hantera taggar */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
+      display: flex; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-overlay[hidden] { display: none; } /* hidden-attributet måste vinna över display:flex */
+    .modal {
+      background: #fff; border-radius: var(--border-radius); box-shadow: var(--shadow);
+      padding: 1.5rem; width: 90%; max-width: 480px; max-height: 80vh; overflow: auto;
+    }
+    .modal h2 { margin-top: 0; }
+    .modal h3 { color: var(--dark-blue); font-size: 1rem; margin: 1rem 0 0.5rem; }
+    #tag-list .tag-row {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #eee;
+    }
+    #tag-list .tag-row .tag-name { font-weight: 600; }
+    #tag-list .tag-row .tag-desc { color: #666; font-size: 0.85rem; }
+    #tag-list .tag-row a { margin-left: 0.5rem; white-space: nowrap; }
+    #tag-list .tag-row .danger { color: #b00020; }
+    #tag-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
     .muted { color: #666; font-size: 0.9rem; }
     a { color: var(--dark-blue); word-break: break-all; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>ReceptDB</h1>
+    <h1>Näslunds Receptdatabas</h1>
 
+    <div class="layout">
+    <!-- Vänsterkolumn: formulär (1/3) -->
+    <div class="left-col">
     <!-- Formulär: lägg till recept (spec 001) -->
     <div class="card">
-      <h2>Lägg till recept</h2>
+      <h2 id="form-title">Lägg till recept</h2>
       <form id="add-form">
         <div class="filters">
           <div>
@@ -89,16 +132,20 @@
           <textarea id="f-notering" name="notering" maxlength="1000"></textarea>
         </div>
         <div style="margin-top:0.75rem">
-          <label>Taggar</label>
+          <label>Taggar <button type="button" id="manage-tags" class="small-btn">Hantera taggar</button></label>
           <div class="tag-group" id="form-tags"></div>
         </div>
         <div style="margin-top:0.75rem">
-          <button type="submit">Spara recept</button>
+          <button type="submit" id="form-submit">Spara recept</button>
+          <button type="button" id="cancel-edit" hidden>Avbryt</button>
           <span class="error" id="form-error"></span>
         </div>
       </form>
     </div>
+    </div><!-- /left-col -->
 
+    <!-- Högerkolumn: filter över receptlistan (2/3 av bredden) -->
+    <div class="right-col">
     <!-- Filter: sök, taggar, betyg (spec 003) -->
     <div class="card">
       <h2>Sök och filtrera</h2>
@@ -138,11 +185,33 @@
             <th data-sort="notering">Notering<span class="arrow"></span></th>
             <th data-sort="betyg">Betyg<span class="arrow"></span></th>
             <th>Taggar</th>
+            <th>Åtgärder</th>
           </tr>
         </thead>
         <tbody id="recipe-body"></tbody>
       </table>
       <p class="muted" id="empty-msg" hidden>Inga recept matchar.</p>
+    </div>
+    </div><!-- /right-col -->
+    </div><!-- /layout -->
+  </div>
+
+  <!-- Popup: Hantera taggar -->
+  <div id="tag-modal" class="modal-overlay" hidden>
+    <div class="modal">
+      <h2>Hantera taggar</h2>
+      <div id="tag-list"></div>
+      <h3 id="tag-form-title">Lägg till tagg</h3>
+      <form id="tag-form">
+        <input type="text" id="tag-name" maxlength="30" required placeholder="Namn">
+        <input type="text" id="tag-desc" maxlength="200" placeholder="Beskrivning">
+        <button type="submit" id="tag-submit">Lägg till</button>
+        <button type="button" id="tag-cancel" hidden>Avbryt</button>
+      </form>
+      <span class="error" id="tag-error"></span>
+      <div style="margin-top:1rem">
+        <button type="button" id="tag-modal-close">Stäng</button>
+      </div>
     </div>
   </div>
 
@@ -181,9 +250,32 @@
     };
   }
 
+  // Tagg-ovaler (pills) i formuläret: klick växlar .selected
+  let formSelectedTags = [];   // används för att förvalda taggar vid "Ändra"
+  function tagPills(container) {
+    return (tags) => {
+      container.textContent = '';
+      tags.forEach((t) => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'tag-pill';
+        pill.dataset.tagId = t.tag_id;
+        pill.textContent = t.tag_name;
+        const on = formSelectedTags.includes(String(t.tag_id));
+        if (on) { pill.classList.add('selected'); }
+        pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+        pill.addEventListener('click', () => {
+          pill.classList.toggle('selected');
+          pill.setAttribute('aria-pressed', pill.classList.contains('selected') ? 'true' : 'false');
+        });
+        container.appendChild(pill);
+      });
+    };
+  }
+
   async function loadTags() {
     const data = await api('api/tags.php');
-    const fillForm = tagCheckboxes($('#form-tags'), [], () => {});
+    const fillForm = tagPills($('#form-tags'));
     const fillFilter = tagCheckboxes($('#filter-tags'), state.tags, () => {
       state.tags = [...document.querySelectorAll('#filter-tags input:checked')].map((c) => c.value);
       loadRecipes();
@@ -192,7 +284,10 @@
     fillFilter(data.tags);
   }
 
+  let lastRecipes = [];
+
   function renderRecipes(recipes) {
+    lastRecipes = recipes;
     const body = $('#recipe-body');
     body.textContent = '';
     $('#count').textContent = '(' + recipes.length + ')';
@@ -215,7 +310,21 @@
         span.className = 'tag'; span.textContent = t.tag_name;
         tdTags.appendChild(span);
       });
-      tr.append(tdId, tdNamn, tdUrl, tdNot, tdBetyg, tdTags);
+      const tdActions = document.createElement('td');
+      tdActions.className = 'actions';
+      const edit = document.createElement('a');
+      edit.href = '#';
+      edit.textContent = 'Ändra';
+      edit.dataset.action = 'edit';
+      edit.dataset.id = r.receptid;
+      const del = document.createElement('a');
+      del.href = '#';
+      del.textContent = 'Ta bort';
+      del.dataset.action = 'delete';
+      del.dataset.id = r.receptid;
+      del.className = 'danger';
+      tdActions.append(edit, del);
+      tr.append(tdId, tdNamn, tdUrl, tdNot, tdBetyg, tdTags, tdActions);
       body.appendChild(tr);
     });
     // pilar på sorterad kolumn
@@ -269,7 +378,58 @@
     loadTags().then(loadRecipes);
   });
 
-  // Lägg till recept (spec 001): POST JSON, 201 = ok, 422 = tomt namn
+  // Ändra / ta bort via länkarna i listan (delegering på tbody)
+  let editingId = null;
+
+  function setEditMode(id) {
+    editingId = id;
+    const r = lastRecipes.find((x) => String(x.receptid) === String(id));
+    if (!r) return;
+    $('#form-title').textContent = 'Ändra recept';
+    $('#form-submit').textContent = 'Spara ändringar';
+    $('#cancel-edit').hidden = false;
+    $('#f-namn').value = r.Namn || '';
+    $('#f-url').value = r.URL || '';
+    $('#f-notering').value = r.notering || '';
+    $('#f-betyg').value = String(r.betyg);
+    formSelectedTags = (r.tags || []).map((t) => String(t.tag_id));
+    loadTags(); // ritar om pills med förvalda taggar
+    $('#f-namn').focus();
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    formSelectedTags = [];
+    $('#add-form').reset();
+    $('#form-title').textContent = 'Lägg till recept';
+    $('#form-submit').textContent = 'Spara recept';
+    $('#cancel-edit').hidden = true;
+    $('#form-error').textContent = '';
+    loadTags();
+  }
+
+  $('#cancel-edit').addEventListener('click', cancelEdit);
+
+  $('#recipe-body').addEventListener('click', async (e) => {
+    const link = e.target.closest('a[data-action]');
+    if (!link) return;
+    e.preventDefault();
+    const id = link.dataset.id;
+    if (link.dataset.action === 'edit') {
+      setEditMode(id);
+    } else if (link.dataset.action === 'delete') {
+      if (!confirm('Ta bort receptet permanent?')) return;
+      try {
+        await api('api/recipes.php?id=' + encodeURIComponent(id), { method: 'DELETE' });
+        if (String(editingId) === String(id)) cancelEdit();
+        loadTags().then(loadRecipes);
+      } catch (err) {
+        alert('Kunde inte ta bort: ' + err.message);
+      }
+    }
+  });
+
+  // Spara: POST (nytt recept) eller PUT (ändra befintligt)
   $('#add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#form-error').textContent = '';
@@ -278,19 +438,132 @@
       URL: $('#f-url').value.trim(),
       notering: $('#f-notering').value.trim(),
       betyg: $('#f-betyg').value,
-      tags: [...document.querySelectorAll('#form-tags input:checked')].map((c) => Number(c.value)),
+      tags: [...document.querySelectorAll('#form-tags .tag-pill.selected')].map((b) => Number(b.dataset.tagId)),
     };
     try {
-      await api('api/recipes.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      e.target.reset();
+      if (editingId) {
+        await api('api/recipes.php?id=' + encodeURIComponent(editingId), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await api('api/recipes.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      cancelEdit();
       loadTags().then(loadRecipes);
     } catch (err) {
       if (err.status === 422) $('#form-error').textContent = err.message;
       else $('#form-error').textContent = 'Kunde inte spara: ' + err.message;
+    }
+  });
+
+  // ---- Popup: Hantera taggar ----
+  let editingTagId = null;
+
+  async function renderTagManager() {
+    const data = await api('api/tags.php');
+    const list = $('#tag-list');
+    list.textContent = '';
+    data.tags.forEach((t) => {
+      const row = document.createElement('div');
+      row.className = 'tag-row';
+      const info = document.createElement('span');
+      const nm = document.createElement('span');
+      nm.className = 'tag-name'; nm.textContent = t.tag_name;
+      info.appendChild(nm);
+      if (t.tag_description) {
+        const d = document.createElement('span');
+        d.className = 'tag-desc'; d.textContent = ' – ' + t.tag_description;
+        info.appendChild(d);
+      }
+      const actions = document.createElement('span');
+      const edit = document.createElement('a');
+      edit.href = '#'; edit.textContent = 'Ändra';
+      edit.addEventListener('click', (e) => {
+        e.preventDefault();
+        editingTagId = t.tag_id;
+        $('#tag-form-title').textContent = 'Ändra tagg';
+        $('#tag-submit').textContent = 'Spara';
+        $('#tag-cancel').hidden = false;
+        $('#tag-name').value = t.tag_name;
+        $('#tag-desc').value = t.tag_description || '';
+        $('#tag-name').focus();
+      });
+      const del = document.createElement('a');
+      del.href = '#'; del.textContent = 'Ta bort'; del.className = 'danger';
+      del.addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (!confirm('Ta bort taggen "' + t.tag_name + '"? Kopplingar till recept försvinner.')) return;
+        try {
+          await api('api/tags.php?id=' + t.tag_id, { method: 'DELETE' });
+          loadTags();          // uppdaterar pills + filter direkt
+          renderTagManager();
+        } catch (err) { $('#tag-error').textContent = err.message; }
+      });
+      actions.append(edit, del);
+      row.append(info, actions);
+      list.appendChild(row);
+    });
+    if (!data.tags.length) {
+      list.textContent = 'Inga taggar ännu.';
+    }
+  }
+
+  function resetTagForm() {
+    editingTagId = null;
+    $('#tag-form').reset();
+    $('#tag-form-title').textContent = 'Lägg till tagg';
+    $('#tag-submit').textContent = 'Lägg till';
+    $('#tag-cancel').hidden = true;
+    $('#tag-error').textContent = '';
+  }
+
+  $('#manage-tags').addEventListener('click', () => {
+    resetTagForm();
+    $('#tag-modal').hidden = false;
+    renderTagManager();
+  });
+  $('#tag-modal-close').addEventListener('click', () => { $('#tag-modal').hidden = true; });
+  $('#tag-cancel').addEventListener('click', resetTagForm);
+  // Stäng popupen vid klick på bakgrunden eller Escape
+  $('#tag-modal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) $('#tag-modal').hidden = true;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $('#tag-modal').hidden = true;
+  });
+
+  $('#tag-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#tag-error').textContent = '';
+    const payload = {
+      tag_name: $('#tag-name').value.trim(),
+      tag_description: $('#tag-desc').value.trim(),
+    };
+    try {
+      if (editingTagId) {
+        await api('api/tags.php?id=' + editingTagId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await api('api/tags.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      resetTagForm();
+      loadTags();          // uppdaterar pills + filter direkt
+      renderTagManager();
+    } catch (err) {
+      $('#tag-error').textContent = err.message;
     }
   });
 

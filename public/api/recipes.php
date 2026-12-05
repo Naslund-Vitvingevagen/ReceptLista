@@ -142,5 +142,77 @@ if ($method === 'POST') {
     exit;
 }
 
+if ($method === 'PUT' || $method === 'PATCH') {
+    // Uppdatera befintligt recept (?id=). Taggkopplingar ersätts helt.
+    $id = (int) ($_GET['id'] ?? 0);
+    if ($id <= 0) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Ogiltigt id']);
+        exit;
+    }
+    $exists = Db::query('SELECT receptid FROM recept WHERE receptid = ?', [$id])->fetch();
+    if (!$exists) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Receptet finns inte']);
+        exit;
+    }
+
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($data)) {
+        $data = $_POST;
+    }
+    $namn = trim((string) ($data['Namn'] ?? ''));
+    $url = trim((string) ($data['URL'] ?? ''));
+    $notering = trim((string) ($data['notering'] ?? ''));
+    $betyg = (int) ($data['betyg'] ?? 1);
+    $tags = array_filter(array_map('intval', (array) ($data['tags'] ?? [])));
+
+    if ($namn === '') {
+        http_response_code(422);
+        echo json_encode(['error' => 'Namn får inte vara tomt']);
+        exit;
+    }
+    if ($betyg < 1 || $betyg > 5) {
+        http_response_code(422);
+        echo json_encode(['error' => 'Betyg måste vara mellan 1 och 5']);
+        exit;
+    }
+
+    Db::query(
+        'UPDATE recept SET URL = ?, notering = ?, Namn = ?, betyg = ? WHERE receptid = ?',
+        [$url, $notering, $namn, $betyg, $id]
+    );
+    // Ersätt taggkopplingarna (gamla raderas, nya läggs in)
+    Db::query('DELETE FROM recept_tag_lista WHERE recept_id = ?', [$id]);
+    foreach ($tags as $tagId) {
+        Db::query(
+            'INSERT IGNORE INTO recept_tag_lista (recept_id, tag_id) VALUES (?, ?)',
+            [$id, $tagId]
+        );
+    }
+
+    echo json_encode(['receptid' => $id, 'Namn' => $namn]);
+    exit;
+}
+
+if ($method === 'DELETE') {
+    // Ta bort recept (?id=). ON DELETE CASCADE tar bort taggkopplingarna.
+    $id = (int) ($_GET['id'] ?? 0);
+    if ($id <= 0) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Ogiltigt id']);
+        exit;
+    }
+    $exists = Db::query('SELECT receptid FROM recept WHERE receptid = ?', [$id])->fetch();
+    if (!$exists) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Receptet finns inte']);
+        exit;
+    }
+    Db::query('DELETE FROM recept WHERE receptid = ?', [$id]);
+    echo json_encode(['deleted' => $id]);
+    exit;
+}
+
 http_response_code(405);
 echo json_encode(['error' => 'Method not allowed']);
