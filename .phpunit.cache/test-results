@@ -1,0 +1,1 @@
+{"version":2,"defects":{"Tests\\DbTest::testPlatshallareSkyddarMotInjektion":8,"Tests\\DbTest::testQueryReturnerarRader":8},"times":{"Tests\\DbTest::testQueryReturnerarRader":0.002,"Tests\\DbTest::testPlatshallareSkyddarMotInjektion":0}}

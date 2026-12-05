@@ -1,0 +1,146 @@
+<?php
+// public/api/recipes.php
+// GET  - lista recept med sök (q), taggfilter (tags=1,2), betygsfilter
+//        (betyg + betyg_dir=gt|lt) och sortering (sort, dir). Svarar JSON.
+// POST - lägg till nytt recept (JSON eller form-data). 201 vid ok, 422 vid fel.
+
+// Hitta app-roten: lokalt är det projektroten, på NAS:en ligger koden
+// utanför webroten i /volume1/mywebapps/receptdb
+$appRoot = dirname(__DIR__, 2);
+if (!file_exists($appRoot . '/bootstrap.php')) {
+    $appRoot = '/volume1/mywebapps/receptdb';
+}
+require $appRoot . '/bootstrap.php';
+
+use App\Db;
+
+header('Content-Type: application/json; charset=utf-8');
+
+$method = $_SERVER['REQUEST_METHOD'];
+
+if ($method === 'GET') {
+    $where = [];
+    $params = [];
+
+    // Fritextsökning på alla kolumner i recept (case-insensitive)
+    $q = trim($_GET['q'] ?? '');
+    if ($q !== '') {
+        $like = '%' . $q . '%';
+        $where[] = "(LOWER(CAST(receptid AS CHAR)) LIKE LOWER(?)"
+            . " OR LOWER(URL) LIKE LOWER(?)"
+            . " OR LOWER(IFNULL(notering, '')) LIKE LOWER(?)"
+            . " OR LOWER(Namn) LIKE LOWER(?)"
+            . " OR LOWER(CAST(betyg AS CHAR)) LIKE LOWER(?))";
+        $params = array_merge($params, [$like, $like, $like, $like, $like]);
+    }
+
+    // Taggfilter: 0, 1 eller flera taggar (OR-semantik)
+    $tags = array_filter(array_map('intval', explode(',', $_GET['tags'] ?? '')));
+    if ($tags !== []) {
+        $ph = implode(',', array_fill(0, count($tags), '?'));
+        $where[] = "receptid IN (SELECT recept_id FROM recept_tag_lista WHERE tag_id IN ($ph))";
+        $params = array_merge($params, $tags);
+    }
+
+    // Betygsfilter: högre än (gt) eller lägre än (lt) angivet betyg
+    $betyg = $_GET['betyg'] ?? '';
+    $betygDir = $_GET['betyg_dir'] ?? '';
+    if ($betyg !== '' && in_array($betygDir, ['gt', 'lt'], true)) {
+        $op = $betygDir === 'gt' ? '>' : '<'; // whitelistad operator, aldrig rå input
+        $where[] = "betyg $op ?";
+        $params[] = (int) $betyg;
+    }
+
+    // Sortering: kolumn och riktning är whitelistade (skydd mot SQL-injektion)
+    $allowedSort = ['receptid', 'URL', 'notering', 'Namn', 'betyg'];
+    $sort = $_GET['sort'] ?? 'receptid';
+    if (!in_array($sort, $allowedSort, true)) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Ogiltig sorteringskolumn']);
+        exit;
+    }
+    $dir = strtolower($_GET['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
+
+    $sql = 'SELECT receptid, URL, notering, Namn, betyg FROM recept';
+    if ($where !== []) {
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $sql .= " ORDER BY $sort $dir";
+
+    $recipes = Db::query($sql, $params)->fetchAll();
+
+    // Hämta taggar för alla returnerade recept
+    $tagsByRecipe = [];
+    if ($recipes !== []) {
+        $ids = array_column($recipes, 'receptid');
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $rows = Db::query(
+            "SELECT rtl.recept_id, t.tag_id, t.tag_name
+             FROM recept_tag_lista rtl
+             JOIN recept_tags t ON t.tag_id = rtl.tag_id
+             WHERE rtl.recept_id IN ($ph)",
+            $ids
+        )->fetchAll();
+        foreach ($rows as $r) {
+            $tagsByRecipe[(int) $r['recept_id']][] = [
+                'tag_id' => (int) $r['tag_id'],
+                'tag_name' => $r['tag_name'],
+            ];
+        }
+    }
+
+    foreach ($recipes as &$rec) {
+        $rec['receptid'] = (int) $rec['receptid'];
+        $rec['betyg'] = (int) $rec['betyg'];
+        $rec['tags'] = $tagsByRecipe[$rec['receptid']] ?? [];
+    }
+    unset($rec);
+
+    echo json_encode(['recipes' => $recipes]);
+    exit;
+}
+
+if ($method === 'POST') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($data)) {
+        $data = $_POST;
+    }
+
+    $namn = trim((string) ($data['Namn'] ?? ''));
+    $url = trim((string) ($data['URL'] ?? ''));
+    $notering = trim((string) ($data['notering'] ?? ''));
+    $betyg = (int) ($data['betyg'] ?? 1);
+    $tags = array_filter(array_map('intval', (array) ($data['tags'] ?? [])));
+
+    // Validering: Namn får inte vara tomt (spec 001: 422 utan att skriva till DB)
+    if ($namn === '') {
+        http_response_code(422);
+        echo json_encode(['error' => 'Namn får inte vara tomt']);
+        exit;
+    }
+    if ($betyg < 1 || $betyg > 5) {
+        http_response_code(422);
+        echo json_encode(['error' => 'Betyg måste vara mellan 1 och 5']);
+        exit;
+    }
+
+    Db::query(
+        'INSERT INTO recept (URL, notering, Namn, betyg) VALUES (?, ?, ?, ?)',
+        [$url, $notering, $namn, $betyg]
+    );
+    $id = Db::lastInsertId();
+
+    foreach ($tags as $tagId) {
+        Db::query(
+            'INSERT IGNORE INTO recept_tag_lista (recept_id, tag_id) VALUES (?, ?)',
+            [$id, $tagId]
+        );
+    }
+
+    http_response_code(201);
+    echo json_encode(['receptid' => $id, 'Namn' => $namn]);
+    exit;
+}
+
+http_response_code(405);
+echo json_encode(['error' => 'Method not allowed']);

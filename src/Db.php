@@ -24,6 +24,14 @@ class Db
     }
 
     /**
+     * ID för senast insatta raden (används efter INSERT).
+     */
+    public static function lastInsertId(): int
+    {
+        return (int) self::pdo()->lastInsertId();
+    }
+
+    /**
      * Skapar (en gång) PDO-anslutningen från miljövariablerna.
      */
     private static function pdo(): PDO

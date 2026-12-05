@@ -12,6 +12,7 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+      - /app/vendor   # anonym volym så vendor/ från bygget inte skrivs över av mounten
     environment:
       DB_HOST: test-db
       DB_NAME: ReceptDB_test

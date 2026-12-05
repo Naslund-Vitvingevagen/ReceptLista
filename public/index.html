@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReceptDB</title>
+  <style>
+    :root {
+      --light-green: #e8f5e8;
+      --dark-blue: #1976D2;
+      --text-color: #1a1a1a;
+      --card-bg: #ffffff;
+      --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      --border-radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: #e0e0e0; /* grå ram runtom (tidigare mintgrön) */
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 1.5rem;
+      color: var(--text-color);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { color: var(--dark-blue); margin: 0 0 1rem; }
+    h2 { color: var(--dark-blue); font-size: 1.2rem; margin: 0 0 0.75rem; }
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+    .filters label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem; }
+    input[type="text"], input[type="url"], input[type="number"], select, textarea {
+      padding: 0.45rem 0.6rem; border: 1px solid #bbb; border-radius: 8px; font: inherit;
+    }
+    textarea { width: 100%; min-height: 3rem; }
+    button {
+      background: var(--dark-blue); color: #fff; border: 0; border-radius: 8px;
+      padding: 0.55rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    .tag-group { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: 420px; }
+    .tag-group label { font-weight: 400; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
+    th {
+      background: var(--dark-blue); color: #fff; cursor: pointer; user-select: none;
+      position: sticky; top: 0;
+    }
+    th .arrow { font-size: 0.75rem; margin-left: 0.25rem; }
+    tr:hover td { background: #f2f8ff; }
+    .tag { display: inline-block; background: var(--light-green); border: 1px solid var(--dark-blue);
+           color: var(--dark-blue); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8rem; margin: 0.1rem; }
+    .error { color: #b00020; font-weight: 600; margin-top: 0.5rem; }
+    .muted { color: #666; font-size: 0.9rem; }
+    a { color: var(--dark-blue); word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>ReceptDB</h1>
+
+    <!-- Formulär: lägg till recept (spec 001) -->
+    <div class="card">
+      <h2>Lägg till recept</h2>
+      <form id="add-form">
+        <div class="filters">
+          <div>
+            <label for="f-namn">Namn *</label>
+            <input type="text" id="f-namn" name="Namn" required maxlength="30">
+          </div>
+          <div>
+            <label for="f-url">URL</label>
+            <input type="url" id="f-url" name="URL" size="30">
+          </div>
+          <div>
+            <label for="f-betyg">Betyg (1-5)</label>
+            <select id="f-betyg" name="betyg">
+              <option>1</option><option>2</option><option>3</option>
+              <option>4</option><option selected>5</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:0.75rem">
+          <label for="f-notering">Notering</label>
+          <textarea id="f-notering" name="notering" maxlength="1000"></textarea>
+        </div>
+        <div style="margin-top:0.75rem">
+          <label>Taggar</label>
+          <div class="tag-group" id="form-tags"></div>
+        </div>
+        <div style="margin-top:0.75rem">
+          <button type="submit">Spara recept</button>
+          <span class="error" id="form-error"></span>
+        </div>
+      </form>
+    </div>
+
+    <!-- Filter: sök, taggar, betyg (spec 003) -->
+    <div class="card">
+      <h2>Sök och filtrera</h2>
+      <div class="filters">
+        <div>
+          <label for="q">Sök (alla fält)</label>
+          <input type="text" id="q" placeholder="t.ex. pasta">
+        </div>
+        <div>
+          <label for="betyg">Betyg</label>
+          <input type="number" id="betyg" min="1" max="5" style="width:4.5rem">
+          <select id="betyg_dir">
+            <option value="">– välj –</option>
+            <option value="gt">högre än</option>
+            <option value="lt">lägre än</option>
+          </select>
+        </div>
+        <div>
+          <label>Taggar (0 eller flera)</label>
+          <div class="tag-group" id="filter-tags"></div>
+        </div>
+        <div>
+          <button type="button" id="clear-filters">Rensa filter</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lista med sorterbara kolumner (spec 003) -->
+    <div class="card">
+      <h2>Recept <span class="muted" id="count"></span></h2>
+      <table id="recipe-table">
+        <thead>
+          <tr>
+            <th data-sort="receptid">ID<span class="arrow"></span></th>
+            <th data-sort="Namn">Namn<span class="arrow"></span></th>
+            <th data-sort="URL">URL<span class="arrow"></span></th>
+            <th data-sort="notering">Notering<span class="arrow"></span></th>
+            <th data-sort="betyg">Betyg<span class="arrow"></span></th>
+            <th>Taggar</th>
+          </tr>
+        </thead>
+        <tbody id="recipe-body"></tbody>
+      </table>
+      <p class="muted" id="empty-msg" hidden>Inga recept matchar.</p>
+    </div>
+  </div>
+
+  <script>
+  // Enkel SPA: all uppdatering sker via fetch + DOM, utan sidomladdning.
+  const state = { q: '', tags: [], betyg: '', betyg_dir: '', sort: 'receptid', dir: 'desc' };
+
+  const $ = (sel) => document.querySelector(sel);
+
+  async function api(path, options = {}) {
+    const res = await fetch(path, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || ('HTTP ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function tagCheckboxes(container, selected, onChange) {
+    container.textContent = '';
+    return (tags) => {
+      container.textContent = '';
+      tags.forEach((t) => {
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = t.tag_id;
+        cb.checked = selected.includes(String(t.tag_id));
+        cb.addEventListener('change', onChange);
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(' ' + t.tag_name));
+        container.appendChild(label);
+      });
+    };
+  }
+
+  async function loadTags() {
+    const data = await api('api/tags.php');
+    const fillForm = tagCheckboxes($('#form-tags'), [], () => {});
+    const fillFilter = tagCheckboxes($('#filter-tags'), state.tags, () => {
+      state.tags = [...document.querySelectorAll('#filter-tags input:checked')].map((c) => c.value);
+      loadRecipes();
+    });
+    fillForm(data.tags);
+    fillFilter(data.tags);
+  }
+
+  function renderRecipes(recipes) {
+    const body = $('#recipe-body');
+    body.textContent = '';
+    $('#count').textContent = '(' + recipes.length + ')';
+    $('#empty-msg').hidden = recipes.length > 0;
+    recipes.forEach((r) => {
+      const tr = document.createElement('tr');
+      const tdId = document.createElement('td'); tdId.textContent = r.receptid;
+      const tdNamn = document.createElement('td'); tdNamn.textContent = r.Namn;
+      const tdUrl = document.createElement('td');
+      if (r.URL) {
+        const a = document.createElement('a');
+        a.href = r.URL; a.textContent = r.URL; a.target = '_blank'; a.rel = 'noopener';
+        tdUrl.appendChild(a);
+      }
+      const tdNot = document.createElement('td'); tdNot.textContent = r.notering || '';
+      const tdBetyg = document.createElement('td'); tdBetyg.textContent = r.betyg;
+      const tdTags = document.createElement('td');
+      (r.tags || []).forEach((t) => {
+        const span = document.createElement('span');
+        span.className = 'tag'; span.textContent = t.tag_name;
+        tdTags.appendChild(span);
+      });
+      tr.append(tdId, tdNamn, tdUrl, tdNot, tdBetyg, tdTags);
+      body.appendChild(tr);
+    });
+    // pilar på sorterad kolumn
+    document.querySelectorAll('#recipe-table th[data-sort]').forEach((th) => {
+      th.querySelector('.arrow').textContent =
+        th.dataset.sort === state.sort ? (state.dir === 'asc' ? '▲' : '▼') : '';
+    });
+  }
+
+  async function loadRecipes() {
+    const p = new URLSearchParams();
+    if (state.q) p.set('q', state.q);
+    if (state.tags.length) p.set('tags', state.tags.join(','));
+    if (state.betyg !== '' && state.betyg_dir) {
+      p.set('betyg', state.betyg);
+      p.set('betyg_dir', state.betyg_dir);
+    }
+    p.set('sort', state.sort);
+    p.set('dir', state.dir);
+    const data = await api('api/recipes.php?' + p.toString());
+    renderRecipes(data.recipes);
+  }
+
+  // Sortering: klick på kolumnrubrik växlar ASC/DESC
+  document.querySelectorAll('#recipe-table th[data-sort]').forEach((th) => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if (state.sort === col) {
+        state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sort = col;
+        state.dir = 'asc';
+      }
+      loadRecipes();
+    });
+  });
+
+  // Sökfält (med liten fördröjning så vi inte spammar API:t)
+  let qTimer;
+  $('#q').addEventListener('input', (e) => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { state.q = e.target.value.trim(); loadRecipes(); }, 300);
+  });
+
+  $('#betyg').addEventListener('change', (e) => { state.betyg = e.target.value; loadRecipes(); });
+  $('#betyg_dir').addEventListener('change', (e) => { state.betyg_dir = e.target.value; loadRecipes(); });
+
+  $('#clear-filters').addEventListener('click', () => {
+    state.q = ''; state.tags = []; state.betyg = ''; state.betyg_dir = '';
+    $('#q').value = ''; $('#betyg').value = ''; $('#betyg_dir').value = '';
+    loadTags().then(loadRecipes);
+  });
+
+  // Lägg till recept (spec 001): POST JSON, 201 = ok, 422 = tomt namn
+  $('#add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#form-error').textContent = '';
+    const payload = {
+      Namn: $('#f-namn').value.trim(),
+      URL: $('#f-url').value.trim(),
+      notering: $('#f-notering').value.trim(),
+      betyg: $('#f-betyg').value,
+      tags: [...document.querySelectorAll('#form-tags input:checked')].map((c) => Number(c.value)),
+    };
+    try {
+      await api('api/recipes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      e.target.reset();
+      loadTags().then(loadRecipes);
+    } catch (err) {
+      if (err.status === 422) $('#form-error').textContent = err.message;
+      else $('#form-error').textContent = 'Kunde inte spara: ' + err.message;
+    }
+  });
+
+  loadTags().then(loadRecipes);
+  </script>
+</body>
+</html>

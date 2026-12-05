@@ -43,8 +43,7 @@ aldrig kan råka skriva till den riktiga databasen.
 - Exempel för test: `DB_NAME=ReceptDB_test`.
 
 ### 6. `public/index.html` + SPA
-- Startsidan ligger i `public/` (nuvarande platshållare finns i `src/index.html`
-  och ska flyttas/ersättas av `public/index.html`).
+- Startsidan ligger i `public/index.html` (endast denna mapp exponeras via webben).
 - Hela frontend är en single page application: en enda `index.html`,
   ingen sidomladdning – all uppdatering sker via `fetch` + DOM.
 - Vanilla JS: ren `fetch` + DOM-manipulering, inget JS-ramverk.
@@ -53,7 +52,15 @@ aldrig kan råka skriva till den riktiga databasen.
 ### 7. `public/api/` – ett JSON-endpoint per resurs
 - Varje fil svarar alltid JSON (`Content-Type: application/json`).
 - En fil per resurs, t.ex. `recipes.php` (lista recept, se spec 003).
-- Varje API-fil börjar med `require __DIR__ . '/../../bootstrap.php';`.
+- Varje API-fil laddar bootstrap först. Eftersom kod och publik del ligger på
+  olika ställen på NAS:en används detta mönster:
+  ```php
+  $appRoot = dirname(__DIR__, 2);                  // lokalt: projektroten
+  if (!file_exists($appRoot . '/bootstrap.php')) {
+      $appRoot = '/volume1/mywebapps/receptdb';    // NAS: kod utanför webroten
+  }
+  require $appRoot . '/bootstrap.php';
+  ```
 
 ### 8. `tests/DbTest.php` – testklass med säkerhetsspärr
 - Alla tester (`tests/*.php`) måste innehålla en spärr som kastar fel om
@@ -74,8 +81,21 @@ aldrig kan råka skriva till den riktiga databasen.
 ### 11. `phpunit.xml`
 - Pekar på `tests/` och bootstrap till `bootstrap.php` eller `vendor/autoload.php`.
 
+## Deployment på Synology NAS (faktisk layout)
+- **Webrot** är `/volume1/web`. Appens publika del ligger i
+  `/volume1/web/ReceptDB/` och nås via `http://<NAS-IP>/ReceptDB/`
+  (så kan andra sidor på sajten länka till appen).
+- **Koden ligger utanför webroten** i `/volume1/mywebapps/receptdb/`
+  (samma nivå som `Web`): där finns `src/`, `vendor/`, `bootstrap.php`,
+  `composer.json`, `.env`. Endast innehållet i `public/` kopieras till
+  `/volume1/web/ReceptDB/`.
+- Web Station måste ha båda mapparna i **open_basedir**, och `chown`/`chmod`
+  ska vara satt så att PHP-användaren (`http`) får läsa `/volume1/mywebapps/receptdb`.
+- Fördelen med denna uppdelning: även vid fel i PHP-konfigurationen kan ingen
+  ladda ner `src/`, `vendor/` eller `.env` via webbläsaren.
+
 ## Begränsningar
-- All databaskommunikation går via `App\Db::query()` med platshållare (`?`).
+- All databaskommunikation går via `App\Db::query()` med platshållare (`?`.
 - `getenv()` får aldrig användas direkt – alltid via `env()`.
 - Ingen rå SQL utanför `src/Db.php`.
 - Tester får aldrig köras mot en databas utan "test" i namnet.

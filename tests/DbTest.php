@@ -31,8 +31,9 @@ class DbTest extends TestCase
 
     public function testPlatshallareSkyddarMotInjektion(): void
     {
-        // Ett klassiskt injektionsförsök ska behandlas som vanlig text, inte SQL.
-        $rows = Db::query("SELECT 'x' AS resultat WHERE ? = 'x'", ["' OR '1'='1"]);
-        $this->assertSame('x', $rows->fetch()['resultat'] ?? null);
+        // Om platshållaren fungerar behandlas strängen som ren text, inte som SQL.
+        // Hade den körts som SQL skulle ' OR '1'='1 ge ett annat resultat.
+        $row = Db::query('SELECT ? AS v', ["' OR '1'='1"])->fetch();
+        $this->assertSame("' OR '1'='1", $row['v']);
     }
 }
