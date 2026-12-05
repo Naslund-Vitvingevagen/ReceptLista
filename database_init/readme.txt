@@ -3,8 +3,9 @@ Databasinitialisering för ReceptDB
 
 Filer i denna mapp:
 ------------------
-1. init_database.sql  - Skapar databasen ReceptDB och alla tabeller
-2. create_users.sql    - Skapar nödvändiga användare (med lösenord)
+1. init_database.sql       - Skapar databasen ReceptDB och alla tabeller
+2. init.test_database.sql  - Skapar testdatabasen ReceptDB_test (samma tabeller, för tester)
+3. create_users.sql        - Skapar nödvändiga användare (med lösenord)
 
 Användningsinstruktioner:
 ------------------------
@@ -16,6 +17,18 @@ Användningsinstruktioner:
 
    Via MySQL-klient:
    mysql -u root -p < init_database.sql
+
+
+1b. SKAPA TESTDATABASEN (ReceptDB_test, för tester):
+   Samma tabeller som ReceptDB men i en separat databas.
+   Namnet innehåller "test" vilket krävs av säkerhetsspärren i testerna.
+
+   I phpMyAdmin:
+   - Öppna SQL-fliken
+   - Importera eller kör innehållet från init.test_database.sql
+
+   Via MySQL-klient:
+   mysql -u root -p < init.test_database.sql
 
 
 2. SKAPA ANVÄNDARE (med lösenord):

@@ -59,3 +59,6 @@ Kopplingstabell för många-till-många-relationen mellan `recept` och `recept_t
 - CASCADE-radering ska fungera (om ett recept raderas, ska kopplingarna i recept_tag_lista raderas automatiskt)
 - Tabellerna ska använda utf8mb4_unicode_ci som collation
 - Scriptet ska kunna köras flera gånger utan fel (IF NOT EXISTS)
+- skapa sedan ytterligare ett script som ska heta 'database_init/init.test_database.sql' där samma tabeller och kollumner ska finnas.
+
+

@@ -1,6 +1,11 @@
 # Projektkonventioner
 
-Stack: PHP 8.3 lokalt (8.2/8.3/8.4 tillgangligt pa produktions-NAS:en),
+
+Kom ihåg, viktigt, att detta är en enkel uppsättning, både test och produktion kommer att köra i webstations webserver på samma synology nas. Det finns alltså inte distinkta test/produktions NAS. Men vill likväl kunna testa mot en testdatabas för att undvika att produktionsdatabasens integritet skadads.
+
+All kod och alla designbeslut ska noga dokumenteras antingen direkt i koden eller i readme filer. koden ska dokumenteras i koden, olika designbeslut eller instruktioner hur man använder filer, exekverar nödvändiga kommmandon för att det ska fungera osv i readmefiler. Tänk på att den som använder detta inte är expert på kodning så skriv instruktioner som att de riktar sig till en nybörjare.
+
+Stack: PHP 8.4 lokalt (8.2/8.3/8.4 tillgangligt pa produktions-NAS:en),
 inget ramverk, PSR-4-autoload via Composer. MariaDB 10.11 (kors pa en
 Synology NAS, inte lokalt). Vanilla JS SPA i public/.
 
