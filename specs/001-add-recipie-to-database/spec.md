@@ -7,6 +7,8 @@ pa startsidan.
 ## Begransningar
 - All databaskommunikation gar via App\Db::query() - aldrig ra SQL.
 - Inget extra JS-ramverk - ren fetch + DOM.
+- Hela lösningen är en SPA: en enda startsida (public/index.html),
+  uppdatering av listan sker utan sidomladdning via fetch + DOM.
 - Titel far inte vara tom.
 
 ## Acceptanskriterier

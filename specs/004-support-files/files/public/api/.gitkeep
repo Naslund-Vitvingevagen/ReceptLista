@@ -1,0 +1,2 @@
+# Platshållare så att mappen public/api/ följer med i git.
+# Lägg ett API-endpoint per resurs här, t.ex. recipes.php (se spec 003).

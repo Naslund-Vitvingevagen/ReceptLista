@@ -7,7 +7,9 @@ All kod och alla designbeslut ska noga dokumenteras antingen direkt i koden elle
 
 Stack: PHP 8.4 lokalt (8.2/8.3/8.4 tillgangligt pa produktions-NAS:en),
 inget ramverk, PSR-4-autoload via Composer. MariaDB 10.11 (kors pa en
-Synology NAS, inte lokalt). Vanilla JS SPA i public/.
+Synology NAS, inte lokalt). Vanilla JS SPA i public/ - hela frontend ar en single page application:
+en enda index.html, all uppdatering av innehall sker via fetch + DOM
+utan sidomladdning.
 
 Databas: Anvand ALLTID App\Db::query() med platshallare (?). Skriv
 aldrig strang-konkatenerad SQL eller anropa PDO/mysqli direkt utanfor

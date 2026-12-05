@@ -1,0 +1,42 @@
+# Lokal utvecklingsmiljö: web (PHP) + test-db (MariaDB 10.11)
+# Används bara lokalt på din dator - på NAS:en körs samma kod i Web Station.
+#
+# Starta:        docker compose up -d
+# Kör tester:    docker compose exec web sh -c "DB_HOST=test-db DB_NAME=ReceptDB_test DB_USER=app DB_PASSWORD=app vendor/bin/phpunit"
+# Surfa lokalt:  http://localhost:8000/
+
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      DB_HOST: test-db
+      DB_NAME: ReceptDB_test
+      DB_USER: app
+      DB_PASSWORD: app
+    depends_on:
+      test-db:
+        condition: service_healthy
+
+  test-db:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: ReceptDB_test
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+    volumes:
+      - test-db-data:/var/lib/mysql
+      # Initiera testdatabasen första gången:
+      - ./database_init/init.test_database.sql:/docker-entrypoint-initdb.d/init.test_database.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  test-db-data:
