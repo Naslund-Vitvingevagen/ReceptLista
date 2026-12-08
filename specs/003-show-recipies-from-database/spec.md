@@ -36,8 +36,8 @@ med möjlighet att söka, filtrera på taggar och betyg samt sortera listan.
 - Användaren ska kunna välja 0, 1 eller flera taggar (t.ex. checkboxar eller
   multi-select fylld från recept_tags).
 - 0 valda taggar = ingen taggfiltrering.
-- 1 eller flera valda taggar = bara recept som har minst en av de valda
-  taggarna (OR-semantik inom taggfiltret).
+- 1 eller flera valda taggar = bara recept som har ALLA de valda taggarna
+  (AND-semantik inom taggfiltret: väljer man 2 taggar krävs båda).
 
 ### 4. Betygsfilter – högre eller lägre än angivet betyg
 - Användaren ska ange ett betyg (1-5) och välja riktning:
@@ -66,7 +66,7 @@ med möjlighet att söka, filtrera på taggar och betyg samt sortera listan.
 - GET /api/recipes.php utan parametrar returnerar alla recept med taggar, 200.
 - `?q=pasta` returnerar recept där någon av kolumnerna innehåller "pasta"
   (case-insensitive).
-- `?tags=1,3` returnerar bara recept kopplade till tag_id 1 eller 3.
+- `?tags=1,3` returnerar bara recept kopplade till BÅDA tag_id 1 och 3 (AND).
 - `?betyg=3&betyg_dir=gt` returnerar recept med betyg > 3;
   `?betyg=3&betyg_dir=lt` returnerar betyg < 3.
 - `?sort=Namn&dir=asc` sorterar fallande på Namn; `dir=desc` stigande.

@@ -4,100 +4,173 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Näslunds Receptdatabas</title>
+  <!-- Typsnitt: Roboto från Google Fonts (samma som swedbank.se använder för brödtext) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --light-green: #e8f5e8;
-      --dark-blue: #1976D2;
-      --text-color: #1a1a1a;
+      --accent: #1976D2;
+      --accent-dark: #125aa8;
+      --accent-soft: #e8f0fe;
+      --green: #2e7d32;
+      --green-soft: #e6f2e6;
+      --page-bg: #d0d0d0;          /* din grå ram runtom */
       --card-bg: #ffffff;
-      --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-      --border-radius: 12px;
+      --text: #1f2430;
+      --muted: #6b7280;
+      --border: #d8dce3;
+      --radius: 16px;
+      --shadow: 0 6px 24px rgba(20, 30, 50, 0.08);
+      --shadow-sm: 0 2px 8px rgba(20, 30, 50, 0.06);
     }
     * { box-sizing: border-box; }
     body {
-      background-color: #d0d0d0; /* grå ram runtom (tidigare mintgrön) */
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--page-bg);
+      font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
       margin: 0;
-      padding: 1.5rem;
-      color: var(--text-color);
+      padding: 2rem 1.5rem;
+      color: var(--text);
+      line-height: 1.5;
     }
     .container { max-width: 1400px; margin: 0 auto; }
-    /* Layout: vänsterkolumn med formulär+filter (1/3), högerkolumn med listan (2/3) */
-    .layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+
+    /* Sidhuvud: samma grå som ramen runtom, större text */
+    h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+      background: var(--page-bg);
+      padding: 0.25rem 0;
+      margin: 0 0 1.5rem;
+    }
+    h2 { color: var(--text); font-size: 1.15rem; font-weight: 650; margin: 0 0 1rem; }
+
+    /* Layout: vänsterkolumn 1/3, högerkolumn 2/3 */
+    .layout { display: flex; gap: 1.5rem; align-items: flex-start; }
     .left-col { flex: 1; min-width: 260px; }
     .right-col { flex: 2; min-width: 0; }
-    .left-col .card { margin-bottom: 1.25rem; }
-    .left-col .filters { flex-direction: column; align-items: stretch; }
-    .left-col input[type="text"], .left-col input[type="url"] { width: 100%; }
-    h1 { color: var(--dark-blue); margin: 0 0 1rem; }
-    h2 { color: var(--dark-blue); font-size: 1.2rem; margin: 0 0 0.75rem; }
+
     .card {
       background: var(--card-bg);
-      border-radius: var(--border-radius);
+      border-radius: var(--radius);
       box-shadow: var(--shadow);
-      padding: 1.25rem;
-      margin-bottom: 1.25rem;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
     }
+
+    /* Formulär */
     .filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
-    .filters label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .left-col .filters { flex-direction: column; align-items: stretch; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; }
     input[type="text"], input[type="url"], input[type="number"], select, textarea {
-      padding: 0.45rem 0.6rem; border: 1px solid #bbb; border-radius: 8px; font: inherit;
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font: inherit;
+      color: var(--text);
+      background: #fbfcfe;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    textarea { width: 100%; min-height: 3rem; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.15);
+      background: #fff;
+    }
+    textarea { min-height: 4rem; resize: vertical; }
+    .left-col input[type="text"], .left-col input[type="url"] { width: 100%; }
+    div[style*="margin-top"] { margin-top: 1rem !important; }
+
+    /* Knappar */
     button {
-      background: var(--dark-blue); color: #fff; border: 0; border-radius: 8px;
-      padding: 0.55rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer;
+      background: var(--accent); color: #fff; border: 0; border-radius: 10px;
+      padding: 0.65rem 1.25rem; font: inherit; font-weight: 600; cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.15s, transform 0.05s;
     }
-    button:hover { filter: brightness(1.1); }
-    .tag-group { display: flex; flex-wrap: wrap; gap: 0.75rem; max-width: 420px; }
-    .tag-group label { font-weight: 400; font-size: 0.9rem; }
-    #form-tags { margin-top: 0.6rem; } /* luft mellan "Taggar"-rubrik/knapp och ovalerna */
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
-    th {
-      background: var(--dark-blue); color: #fff; cursor: pointer; user-select: none;
-      position: sticky; top: 0;
-    }
-    th .arrow { font-size: 0.75rem; margin-left: 0.25rem; }
-    tr:hover td { background: #f2f8ff; }
-    .tag { display: inline-block; background: var(--light-green); border: 1px solid var(--dark-blue);
-           color: var(--dark-blue); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8rem; margin: 0.1rem; }
-    /* Tagg-ovaler i formuläret: klickbar pill som byter färg vid val */
+    button:hover { background: var(--accent-dark); }
+    button:active { transform: translateY(1px); }
+    #cancel-edit { background: #9aa1ad; }
+    #cancel-edit:hover { background: #7d8490; }
+    .small-btn { padding: 0.3rem 0.8rem; font-size: 0.78rem; margin-left: 0.75rem; border-radius: 999px; }
+
+    /* Taggar */
+    .tag-group { display: flex; flex-wrap: wrap; gap: 0.5rem; } /* tajtare mellan taggarna */
+    #form-tags, #filter-tags { margin-top: 0.6rem; }
+    .tag-group label { font-weight: 500; font-size: 0.9rem; text-transform: none; letter-spacing: 0; color: var(--text); }
     .tag-pill {
-      border: 1px solid var(--dark-blue); background: #fff; color: var(--dark-blue);
-      border-radius: 999px; padding: 0.3rem 0.9rem; cursor: pointer; font: inherit; font-size: 0.85rem;
+      border: 1.5px solid var(--accent); background: #fff; color: var(--accent);
+      border-radius: 999px; padding: 0.22rem 0.75rem; cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 500;
+      transition: background 0.15s, color 0.15s;
     }
-    .tag-pill:hover { background: #eef5ff; }
-    .tag-pill.selected { background: var(--dark-blue); color: #fff; }
-    .error { color: #b00020; font-weight: 600; margin-top: 0.5rem; }
-    .actions a { margin-right: 0.6rem; white-space: nowrap; }
-    .actions .danger { color: #b00020; }
-    #cancel-edit { background: #888; margin-left: 0.5rem; }
-    .small-btn { padding: 0.25rem 0.7rem; font-size: 0.8rem; margin-left: 0.75rem; }
-    /* Popup (modal) för Hantera taggar */
+    .tag-pill:hover { background: var(--accent-soft); }
+    .tag-pill.selected { background: var(--green); color: #fff; border-color: var(--green); } /* valda taggar blir gröna */
+    .tag { display: inline-block; background: var(--accent-soft); color: var(--accent-dark);
+           border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.8rem; font-weight: 500; margin: 0.1rem; }
+
+    /* Tabell */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.7rem 0.75rem; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+    th {
+      background: #f6f8fb; color: var(--muted);
+      font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700;
+      cursor: pointer; user-select: none; position: sticky; top: 0;
+    }
+    th:first-child { border-radius: 10px 0 0 0; }
+    th:last-child { border-radius: 0 10px 0 0; }
+    th .arrow { font-size: 0.7rem; margin-left: 0.25rem; color: var(--accent); }
+    tbody tr:nth-child(even) td { background: #e8e8e8; } /* varannat recept: grå, men hälften så mörk som ramen (#d0d0d0) */
+    tbody tr:hover td { background: #f8fafd; }
+    td { font-size: 0.92rem; }
+
+    /* Länkar och fel */
+    a { color: var(--accent); text-decoration: none; word-break: break-all; }
+    a:hover { text-decoration: underline; }
+    .actions a { margin-right: 0.75rem; white-space: nowrap; font-size: 0.88rem; font-weight: 500; }
+    .actions .danger { color: #c62828; }
+    .error { color: #c62828; font-weight: 600; margin-top: 0.5rem; display: inline-block; }
+    .muted { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+
+    /* Popup (modal) */
     .modal-overlay {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
       display: flex; align-items: center; justify-content: center; z-index: 100;
     }
-    .modal-overlay[hidden] { display: none; } /* hidden-attributet måste vinna över display:flex */
+    .modal-overlay[hidden] { display: none; }
     .modal {
-      background: #fff; border-radius: var(--border-radius); box-shadow: var(--shadow);
-      padding: 1.5rem; width: 90%; max-width: 480px; max-height: 80vh; overflow: auto;
+      background: #fff; border-radius: var(--radius); box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+      padding: 1.75rem; width: 90%; max-width: 500px; max-height: 80vh; overflow: auto;
     }
     .modal h2 { margin-top: 0; }
-    .modal h3 { color: var(--dark-blue); font-size: 1rem; margin: 1rem 0 0.5rem; }
+    .modal h3 { color: var(--accent); font-size: 1rem; margin: 1.25rem 0 0.6rem; }
     #tag-list .tag-row {
       display: flex; justify-content: space-between; align-items: center;
-      gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #eee;
+      gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid #eef0f4;
     }
     #tag-list .tag-row .tag-name { font-weight: 600; }
-    #tag-list .tag-row .tag-desc { color: #666; font-size: 0.85rem; }
-    #tag-list .tag-row a { margin-left: 0.5rem; white-space: nowrap; }
-    #tag-list .tag-row .danger { color: #b00020; }
-    #tag-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    .muted { color: #666; font-size: 0.9rem; }
-    a { color: var(--dark-blue); word-break: break-all; }
+    #tag-list .tag-row .tag-desc { color: var(--muted); font-size: 0.85rem; }
+    #tag-list .tag-row a { margin-left: 0.6rem; white-space: nowrap; font-size: 0.88rem; }
+    #tag-list .tag-row .danger { color: #c62828; }
+    #tag-form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    #tag-form input { width: auto; flex: 1; min-width: 120px; }
+
+    /* Fäll ihop/ut formulärkortet via "tab"-rad */
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; cursor: pointer; }
+    .card-header h2 { margin-bottom: 1rem; }
+    .tab-btn { background: var(--accent-soft); color: var(--accent-dark); box-shadow: none; border-radius: 999px; padding: 0.3rem 0.9rem; font-size: 0.8rem; white-space: nowrap; }
+    .tab-btn:hover { background: #d4e4fd; }
+    .card.collapsed #add-form, .card.collapsed #filter-body { display: none; }
+    .card.collapsed .card-header h2 { margin-bottom: 0; }
+    .left-col:has(.card.collapsed) { flex: 0 1 auto; min-width: 200px; } /* kolumnen krymper när kortet är ihopfällt */
+    /* Sök + betyg + riktning på samma rad i filtret */
+    #filter-body .betyg-row { display: flex; gap: 0.5rem; }
+    #filter-body .betyg-row select { width: auto; }
   </style>
+
 </head>
 <body>
   <div class="container">
@@ -106,24 +179,28 @@
     <div class="layout">
     <!-- Vänsterkolumn: formulär (1/3) -->
     <div class="left-col">
-    <!-- Formulär: lägg till recept (spec 001) -->
-    <div class="card">
-      <h2 id="form-title">Lägg till recept</h2>
+    <!-- Formulär: lägg till recept (spec 001) – klicka på rubriken för att fälla ihop/ut -->
+    <div class="card" id="form-card">
+      <div class="card-header" id="form-header" title="Klicka för att dölja/visa formuläret">
+        <h2 id="form-title">Lägg till recept</h2>
+        <button type="button" id="toggle-form" class="tab-btn" aria-expanded="true">▼ Dölj</button>
+      </div>
       <form id="add-form">
         <div class="filters">
+          <div>
+            <label for="f-url">URL eller hänvisning</label>
+            <input type="text" id="f-url" name="URL" size="30" placeholder="https://… eller t.ex. ”Kokboken s. 45”">
+            <span class="muted" id="suggest-status"></span>
+          </div>
           <div>
             <label for="f-namn">Namn *</label>
             <input type="text" id="f-namn" name="Namn" required maxlength="30">
           </div>
           <div>
-            <label for="f-url">URL</label>
-            <input type="url" id="f-url" name="URL" size="30">
-          </div>
-          <div>
             <label for="f-betyg">Betyg (1-5)</label>
             <select id="f-betyg" name="betyg">
-              <option>1</option><option>2</option><option>3</option>
-              <option>4</option><option selected>5</option>
+              <option>1</option><option>2</option><option selected>3</option>
+              <option>4</option><option>5</option>
             </select>
           </div>
         </div>
@@ -146,22 +223,34 @@
 
     <!-- Högerkolumn: filter över receptlistan (2/3 av bredden) -->
     <div class="right-col">
-    <!-- Filter: sök, taggar, betyg (spec 003) -->
-    <div class="card">
-      <h2>Sök och filtrera</h2>
-      <div class="filters">
+    <!-- Filter: sök, taggar, betyg (spec 003) – klicka på rubriken för att fälla ihop/ut -->
+    <div class="card" id="filter-card">
+      <div class="card-header" id="filter-header" title="Klicka för att dölja/visa filtren">
+        <h2>Sök och filtrera</h2>
+        <button type="button" id="toggle-filter" class="tab-btn" aria-expanded="true">▼ Dölj</button>
+      </div>
+      <div class="filters" id="filter-body">
         <div>
           <label for="q">Sök (alla fält)</label>
           <input type="text" id="q" placeholder="t.ex. pasta">
         </div>
         <div>
           <label for="betyg">Betyg</label>
-          <input type="number" id="betyg" min="1" max="5" style="width:4.5rem">
-          <select id="betyg_dir">
-            <option value="">– välj –</option>
-            <option value="gt">högre än</option>
-            <option value="lt">lägre än</option>
-          </select>
+          <div class="betyg-row">
+            <select id="betyg">
+              <option value="">– välj –</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+            <select id="betyg_dir">
+              <option value="">– riktning –</option>
+              <option value="gt">högre än</option>
+              <option value="lt">lägre än</option>
+            </select>
+          </div>
         </div>
         <div>
           <label>Taggar (0 eller flera)</label>
@@ -181,7 +270,6 @@
           <tr>
             <th data-sort="receptid">ID<span class="arrow"></span></th>
             <th data-sort="Namn">Namn<span class="arrow"></span></th>
-            <th data-sort="URL">URL<span class="arrow"></span></th>
             <th data-sort="notering">Notering<span class="arrow"></span></th>
             <th data-sort="betyg">Betyg<span class="arrow"></span></th>
             <th>Taggar</th>
@@ -232,27 +320,10 @@
     return data;
   }
 
-  function tagCheckboxes(container, selected, onChange) {
-    container.textContent = '';
-    return (tags) => {
-      container.textContent = '';
-      tags.forEach((t) => {
-        const label = document.createElement('label');
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.value = t.tag_id;
-        cb.checked = selected.includes(String(t.tag_id));
-        cb.addEventListener('change', onChange);
-        label.appendChild(cb);
-        label.appendChild(document.createTextNode(' ' + t.tag_name));
-        container.appendChild(label);
-      });
-    };
-  }
-
-  // Tagg-ovaler (pills) i formuläret: klick växlar .selected
+  // Tagg-ovaler (pills) – samma utseende i formuläret och i filtret.
+  // getSelected() ger valda tag-id:n, onChange körs efter klick.
   let formSelectedTags = [];   // används för att förvalda taggar vid "Ändra"
-  function tagPills(container) {
+  function tagPills(container, getSelected, onChange) {
     return (tags) => {
       container.textContent = '';
       tags.forEach((t) => {
@@ -261,12 +332,13 @@
         pill.className = 'tag-pill';
         pill.dataset.tagId = t.tag_id;
         pill.textContent = t.tag_name;
-        const on = formSelectedTags.includes(String(t.tag_id));
+        const on = getSelected().includes(String(t.tag_id));
         if (on) { pill.classList.add('selected'); }
         pill.setAttribute('aria-pressed', on ? 'true' : 'false');
         pill.addEventListener('click', () => {
           pill.classList.toggle('selected');
           pill.setAttribute('aria-pressed', pill.classList.contains('selected') ? 'true' : 'false');
+          if (onChange) onChange();
         });
         container.appendChild(pill);
       });
@@ -275,9 +347,9 @@
 
   async function loadTags() {
     const data = await api('api/tags.php');
-    const fillForm = tagPills($('#form-tags'));
-    const fillFilter = tagCheckboxes($('#filter-tags'), state.tags, () => {
-      state.tags = [...document.querySelectorAll('#filter-tags input:checked')].map((c) => c.value);
+    const fillForm = tagPills($('#form-tags'), () => formSelectedTags);
+    const fillFilter = tagPills($('#filter-tags'), () => state.tags, () => {
+      state.tags = [...document.querySelectorAll('#filter-tags .tag-pill.selected')].map((p) => p.dataset.tagId);
       loadRecipes();
     });
     fillForm(data.tags);
@@ -295,12 +367,22 @@
     recipes.forEach((r) => {
       const tr = document.createElement('tr');
       const tdId = document.createElement('td'); tdId.textContent = r.receptid;
-      const tdNamn = document.createElement('td'); tdNamn.textContent = r.Namn;
-      const tdUrl = document.createElement('td');
-      if (r.URL) {
+      // Namn är en klickbar länk om URL är en riktig webbadress;
+      // fritext (t.ex. hänvisning till receptbok) visas som dämpad text bredvid namnet
+      const tdNamn = document.createElement('td');
+      if (/^https?:\/\/.+/i.test(r.URL || '')) {
         const a = document.createElement('a');
-        a.href = r.URL; a.textContent = r.URL; a.target = '_blank'; a.rel = 'noopener';
-        tdUrl.appendChild(a);
+        a.href = r.URL; a.textContent = r.Namn; a.target = '_blank'; a.rel = 'noopener';
+        a.title = r.URL;
+        tdNamn.appendChild(a);
+      } else {
+        tdNamn.textContent = r.Namn;
+        if (r.URL) {
+          const ref = document.createElement('span');
+          ref.className = 'muted';
+          ref.textContent = ' (' + r.URL + ')';
+          tdNamn.appendChild(ref);
+        }
       }
       const tdNot = document.createElement('td'); tdNot.textContent = r.notering || '';
       const tdBetyg = document.createElement('td'); tdBetyg.textContent = r.betyg;
@@ -324,7 +406,7 @@
       del.dataset.id = r.receptid;
       del.className = 'danger';
       tdActions.append(edit, del);
-      tr.append(tdId, tdNamn, tdUrl, tdNot, tdBetyg, tdTags, tdActions);
+      tr.append(tdId, tdNamn, tdNot, tdBetyg, tdTags, tdActions);
       body.appendChild(tr);
     });
     // pilar på sorterad kolumn
@@ -338,9 +420,9 @@
     const p = new URLSearchParams();
     if (state.q) p.set('q', state.q);
     if (state.tags.length) p.set('tags', state.tags.join(','));
-    if (state.betyg !== '' && state.betyg_dir) {
+    if (state.betyg !== '') {
       p.set('betyg', state.betyg);
-      p.set('betyg_dir', state.betyg_dir);
+      if (state.betyg_dir) p.set('betyg_dir', state.betyg_dir); // utan riktning = exakt betyg
     }
     p.set('sort', state.sort);
     p.set('dir', state.dir);
@@ -372,10 +454,70 @@
   $('#betyg').addEventListener('change', (e) => { state.betyg = e.target.value; loadRecipes(); });
   $('#betyg_dir').addEventListener('change', (e) => { state.betyg_dir = e.target.value; loadRecipes(); });
 
+  // ---- AI-förslag vid URL-inmatning (spec 005) ----
+  let suggestTimer;
+  function setSuggestStatus(msg) { $('#suggest-status').textContent = msg; }
+
+  async function suggestFromUrl() {
+    const url = $('#f-url').value.trim();
+    if (!/^https?:\/\/.+/i.test(url)) { setSuggestStatus(''); return; }
+    setSuggestStatus('Hämtar förslag…');
+    try {
+      const res = await api('api/suggest.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      if (res.source === 'none' || (!res.Namn && !(res.tags || []).length)) {
+        setSuggestStatus(''); // lämna formuläret orört
+        return;
+      }
+      if (!editingId && !$('#f-namn').value.trim() && res.Namn) {
+        $('#f-namn').value = res.Namn;
+      }
+      formSelectedTags = (res.tags || []).map(String);
+      loadTags(); // ritar om pills med förslagna taggar förvalda
+      setSuggestStatus('Förslag hämtade – kontrollera gärna!');
+    } catch (err) {
+      // Visa alltid vad som gick fel (t.ex. saknad MISTRAL_API_KEY -> 502)
+      setSuggestStatus('Kunde inte hämta förslag (' + (err.status || err.message) + ')');
+    }
+  }
+
+  // Trigga både när man skriver (debounced) och när fältet tappar fokus
+  $('#f-url').addEventListener('input', () => {
+    clearTimeout(suggestTimer);
+    suggestTimer = setTimeout(suggestFromUrl, 800);
+  });
+  $('#f-url').addEventListener('change', () => {
+    clearTimeout(suggestTimer);
+    suggestFromUrl();
+  });
+
   $('#clear-filters').addEventListener('click', () => {
     state.q = ''; state.tags = []; state.betyg = ''; state.betyg_dir = '';
     $('#q').value = ''; $('#betyg').value = ''; $('#betyg_dir').value = '';
     loadTags().then(loadRecipes);
+  });
+
+  // Fäll ihop/ut formulärkortet via tabben
+  function setFormCollapsed(collapsed) {
+    $('#form-card').classList.toggle('collapsed', collapsed);
+    $('#toggle-form').textContent = collapsed ? '▶ Visa' : '▼ Dölj';
+    $('#toggle-form').setAttribute('aria-expanded', String(!collapsed));
+  }
+  $('#form-header').addEventListener('click', () => {
+    setFormCollapsed(!$('#form-card').classList.contains('collapsed'));
+  });
+
+  // Samma för "Sök och filtrera"
+  function setFilterCollapsed(collapsed) {
+    $('#filter-card').classList.toggle('collapsed', collapsed);
+    $('#toggle-filter').textContent = collapsed ? '▶ Visa' : '▼ Dölj';
+    $('#toggle-filter').setAttribute('aria-expanded', String(!collapsed));
+  }
+  $('#filter-header').addEventListener('click', () => {
+    setFilterCollapsed(!$('#filter-card').classList.contains('collapsed'));
   });
 
   // Ändra / ta bort via länkarna i listan (delegering på tbody)
@@ -385,6 +527,7 @@
     editingId = id;
     const r = lastRecipes.find((x) => String(x.receptid) === String(id));
     if (!r) return;
+    setFormCollapsed(false); // fäll alltid ut kortet vid "Ändra"
     $('#form-title').textContent = 'Ändra recept';
     $('#form-submit').textContent = 'Spara ändringar';
     $('#cancel-edit').hidden = false;

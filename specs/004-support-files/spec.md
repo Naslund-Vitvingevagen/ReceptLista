@@ -57,7 +57,7 @@ aldrig kan råka skriva till den riktiga databasen.
   ```php
   $appRoot = dirname(__DIR__, 2);                  // lokalt: projektroten
   if (!file_exists($appRoot . '/bootstrap.php')) {
-      $appRoot = '/volume1/mywebapps/receptdb';    // NAS: kod utanför webroten
+      $appRoot = '/volume1/webapps/receptdb';    // NAS: kod utanför webroten
   }
   require $appRoot . '/bootstrap.php';
   ```
@@ -85,12 +85,12 @@ aldrig kan råka skriva till den riktiga databasen.
 - **Webrot** är `/volume1/web`. Appens publika del ligger i
   `/volume1/web/ReceptDB/` och nås via `http://<NAS-IP>/ReceptDB/`
   (så kan andra sidor på sajten länka till appen).
-- **Koden ligger utanför webroten** i `/volume1/mywebapps/receptdb/`
+- **Koden ligger utanför webroten** i `/volume1/webapps/receptdb/`
   (samma nivå som `Web`): där finns `src/`, `vendor/`, `bootstrap.php`,
   `composer.json`, `.env`. Endast innehållet i `public/` kopieras till
   `/volume1/web/ReceptDB/`.
 - Web Station måste ha båda mapparna i **open_basedir**, och `chown`/`chmod`
-  ska vara satt så att PHP-användaren (`http`) får läsa `/volume1/mywebapps/receptdb`.
+  ska vara satt så att PHP-användaren (`http`) får läsa `/volume1/webapps/receptdb`.
 - Fördelen med denna uppdelning: även vid fel i PHP-konfigurationen kan ingen
   ladda ner `src/`, `vendor/` eller `.env` via webbläsaren.
 

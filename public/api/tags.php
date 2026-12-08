@@ -7,7 +7,7 @@
 
 $appRoot = dirname(__DIR__, 2);
 if (!file_exists($appRoot . '/bootstrap.php')) {
-    $appRoot = '/volume1/mywebapps/receptdb';
+    $appRoot = '/volume1/webapps/receptdb';
 }
 require $appRoot . '/bootstrap.php';
 

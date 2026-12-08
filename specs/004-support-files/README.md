@@ -108,10 +108,10 @@ Exempel `public/api/recipes.php`:
 ```php
 <?php
 // Hitta app-roten: lokalt är det projektroten, på NAS:en ligger koden
-// utanför webroten i /volume1/mywebapps/receptdb
+// utanför webroten i /volume1/webapps/receptdb
 $appRoot = dirname(__DIR__, 2);                  // lokalt: projektroten
 if (!file_exists($appRoot . '/bootstrap.php')) {
-    $appRoot = '/volume1/mywebapps/receptdb';    // NAS: kod utanför webroten
+    $appRoot = '/volume1/webapps/receptdb';    // NAS: kod utanför webroten
 }
 require $appRoot . '/bootstrap.php';
 
@@ -149,16 +149,15 @@ Konfiguration för PHPUnit: var testerna ligger och vilken bootstrap som använd
 │   ├── index.html                     nås via http://<NAS-IP>/ReceptDB/
 │   └── api/                           nås via http://<NAS-IP>/ReceptDB/api/...
 │
-/volume1/mywebapps/receptdb/      ← koden, utanför webroten (samma nivå som Web)
+/volume1/webapps/receptdb/      ← koden, utanför webroten (samma nivå som Web)
     ├── src/  (Db.php, functions.php)
     ├── vendor/  (efter composer install)
     ├── bootstrap.php, composer.json
     └── .env  (DB-uppgifter, aldrig i webroten!)
 ```
 - Web Stations **open_basedir** måste innehålla båda mapparna
-  (`/volume1/web` och `/volume1/mywebapps/receptdb`).
-- `chown`/`chmod` på `/volume1/mywebapps/receptdb` så att PHP-användaren
-  (`http`) får läsa där.
+  (`/volume1/web` och `/volume1/webapps` – föräldernivå).
+- Sätt behörighet för PHP-användaren (`http`) via DSM: Kontrollpanel -> Delad mapp -> webapps -> Redigera -> Behörigheter (ACL:er gäller före chmod). Komplettera gärna med `chown`/`chmod` på `/volume1/webapps/receptdb`.
 - Endast innehållet i `public/` kopieras till `/volume1/web/ReceptDB/` –
   resten (`src/`, `.env`, `vendor/`) ligger kvar utanför webroten.
 - Fördelen: även vid fel i PHP-konfigurationen kan ingen ladda ner kod
@@ -173,21 +172,21 @@ Konfiguration för PHPUnit: var testerna ligger och vilken bootstrap som använd
 
 ### Steg 2: Ladda upp projektet till NAS:en (två mappar!)
 1. Packa projektmappen `ReceptLista` (utan `.git` och utan `vendor/`).
-2. Ladda upp **koden** till `/volume1/mywebapps/receptdb/` (utanför webroten):
+2. Ladda upp **koden** till `/volume1/webapps/receptdb/` (utanför webroten):
    `src/`, `bootstrap.php`, `composer.json`, `.env.example`, `tests/`, …
 3. Ladda upp **endast innehållet i `public/`** till `/volume1/web/ReceptDB/`:
    `index.html`, `api/`
 4. Sätt rättigheter på kodmappen (via SSH):
    ```bash
-   sudo chown -R http:http /volume1/mywebapps/receptdb
-   sudo chmod -R u+rX,go+rX /volume1/mywebapps/receptdb
+   sudo chown -R http:http /volume1/webapps/receptdb
+   sudo chmod -R u+rX,go+rX /volume1/webapps/receptdb
    ```
 
 ### Steg 3: Installera Composer-beroenden på NAS:en
 Öppna **Terminal** i DSM (Kontrollpanel → Terminal och SNMP → aktivera SSH,
 logga in via SSH från din dator med `ssh admin@<NAS-IP>`), kör:
 ```bash
-cd /volume1/mywebapps/receptdb
+cd /volume1/webapps/receptdb
 composer install
 ```
 Om Composer inte är installerat på NAS:en, installera det först:
@@ -199,7 +198,7 @@ php composer.phar install
 
 ### Steg 4: Skapa .env på NAS:en (i kodmappen, utanför webroten!)
 ```bash
-cd /volume1/mywebapps/receptdb
+cd /volume1/webapps/receptdb
 cp .env.example .env
 nano .env    # eller annan editor
 ```
@@ -222,7 +221,7 @@ DB_PASSWORD=det_losenord_du_satte_i_create_users.sql
 1. Öppna **Web Station** i DSM.
 2. Gå till **Allmänna inställningar** och välj PHP 8.x.
 3. Kontrollera **open_basedir** för PHP-profilen: den måste innehålla både
-   `/volume1/web` och `/volume1/mywebapps/receptdb` (annars får PHP inte
+   `/var/services/web`, `/volume1/web` och `/volume1/webapps` (föräldern, se nedan; annars får PHP inte
    läsa kod och .env utanför webroten).
 4. Appen ligger redan i webroten som undermapp: `/volume1/web/ReceptDB/` –
    ingen separat virtuell värd behövs. Den nås via `http://<NAS-IP>/ReceptDB/`
@@ -238,7 +237,7 @@ DB_PASSWORD=det_losenord_du_satte_i_create_users.sql
 
 ### Steg 8 (valfritt): Kör tester på NAS:en mot testdatabasen
 ```bash
-cd /volume1/mywebapps/receptdb
+cd /volume1/webapps/receptdb
 DB_HOST=localhost DB_NAME=ReceptDB_test DB_USER=app_user DB_PASSWORD=... vendor/bin/phpunit
 ```
 Testerna vägrar köra om DB_NAME inte innehåller "test" – det är meningen.
@@ -271,8 +270,8 @@ fungerar på båda ställena tack vare `env()` och `bootstrap.php`.
 | `Access denied for user 'app_user'` | Fel lösenord i `.env` eller användaren saknas | Kontrollera `.env`, kör `create_users.sql` i phpMyAdmin |
 | Tom JSON-svar från api | Databasen/tabellerna saknas | Kör `init_database.sql` i phpMyAdmin |
 | Startsidan är tom/vit | `public/` inte upladdad till `/volume1/web/ReceptDB/` | Kopiera innehållet i `public/` dit |
-| `require bootstrap.php` failar på NAS:en | Kod ligger i `/volume1/mywebapps/receptdb`, inte i webroten | API-filerna hittar app-roten automatiskt via fallback-sökvägen – kontrollera att sökvägen stämmer |
-| `open_basedir restriction` i PHP-felloggen | `/volume1/mywebapps/receptdb` saknas i open_basedir | Lägg till mappen i Web Station → PHP-profil → open_basedir |
+| `require bootstrap.php` failar på NAS:en | Kod ligger i `/volume1/webapps/receptdb`, inte i webroten | API-filerna hittar app-roten automatiskt via fallback-sökvägen – kontrollera att sökvägen stämmer |
+| `open_basedir restriction` i PHP-felloggen | `/volume1/webapps` saknas i open_basedir (på föräldernivå) | Lägg till mappen i Web Station → PHP-profil → open_basedir |
 | Test vägrar köra: "DB_NAME must contain test" | Du försökte köra mot ReceptDB | Sätt `DB_NAME=ReceptDB_test` |
 | `vendor/` saknas efter uppdatering | `.gitignore` exkluderar den | Kör `composer install` på målmiljön |
 
@@ -281,10 +280,10 @@ fungerar på båda ställena tack vare `env()` och `bootstrap.php`.
 ## 6. Sammanfattning – minsta möjliga checklista på NAS:en
 
 1. Web Station + PHP 8.x + MariaDB 10.11 installerat i DSM
-2. Kod upladdad till `/volume1/mywebapps/receptdb/` (utanför webroten)
+2. Kod upladdad till `/volume1/webapps/receptdb/` (utanför webroten)
 3. `public/` upladdad till `/volume1/web/ReceptDB/` (webroten)
-4. `composer install` körd i `/volume1/mywebapps/receptdb`
+4. `composer install` körd i `/volume1/webapps/receptdb`
 5. `.env` skapad där från `.env.example` med riktiga DB-uppgifter
-6. `open_basedir` i Web Station innehåller både `/volume1/web` och `/volume1/mywebapps/receptdb`; `chown`/`chmod` satt för `http`
+6. `open_basedir` i Web Station innehåller `/var/services/web`, `/volume1/web` och `/volume1/webapps` (föräldern); `chown`/`chmod` satt för `http`
 7. `init_database.sql`, `init.test_database.sql` och `create_users.sql` körda i phpMyAdmin
 8. `http://<NAS-IP>/ReceptDB/` visar startsidan och `http://<NAS-IP>/ReceptDB/api/recipes.php` ger JSON

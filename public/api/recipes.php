@@ -5,10 +5,10 @@
 // POST - lägg till nytt recept (JSON eller form-data). 201 vid ok, 422 vid fel.
 
 // Hitta app-roten: lokalt är det projektroten, på NAS:en ligger koden
-// utanför webroten i /volume1/mywebapps/receptdb
+// utanför webroten i /volume1/webapps/receptdb
 $appRoot = dirname(__DIR__, 2);
 if (!file_exists($appRoot . '/bootstrap.php')) {
-    $appRoot = '/volume1/mywebapps/receptdb';
+    $appRoot = '/volume1/webapps/receptdb';
 }
 require $appRoot . '/bootstrap.php';
 
@@ -34,19 +34,23 @@ if ($method === 'GET') {
         $params = array_merge($params, [$like, $like, $like, $like, $like]);
     }
 
-    // Taggfilter: 0, 1 eller flera taggar (OR-semantik)
+    // Taggfilter: 0, 1 eller flera taggar (AND-semantik: receptet måste ha ALLA valda taggar)
     $tags = array_filter(array_map('intval', explode(',', $_GET['tags'] ?? '')));
     if ($tags !== []) {
         $ph = implode(',', array_fill(0, count($tags), '?'));
-        $where[] = "receptid IN (SELECT recept_id FROM recept_tag_lista WHERE tag_id IN ($ph))";
-        $params = array_merge($params, $tags);
+        $where[] = "receptid IN (SELECT recept_id FROM recept_tag_lista WHERE tag_id IN ($ph) GROUP BY recept_id HAVING COUNT(DISTINCT tag_id) = ?)";
+        $params = array_merge($params, $tags, [count($tags)]);
     }
 
-    // Betygsfilter: högre än (gt) eller lägre än (lt) angivet betyg
+    // Betygsfilter: betyg utan riktning = exakt match; med riktning gt/lt = högre/lägre än
     $betyg = $_GET['betyg'] ?? '';
     $betygDir = $_GET['betyg_dir'] ?? '';
-    if ($betyg !== '' && in_array($betygDir, ['gt', 'lt'], true)) {
-        $op = $betygDir === 'gt' ? '>' : '<'; // whitelistad operator, aldrig rå input
+    if ($betyg !== '' && in_array((int) $betyg, [1, 2, 3, 4, 5], true)) {
+        if (in_array($betygDir, ['gt', 'lt'], true)) {
+            $op = $betygDir === 'gt' ? '>' : '<'; // whitelistad operator, aldrig rå input
+        } else {
+            $op = '=';
+        }
         $where[] = "betyg $op ?";
         $params[] = (int) $betyg;
     }
