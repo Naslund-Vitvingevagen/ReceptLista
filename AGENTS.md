@@ -11,6 +11,11 @@ Synology NAS, inte lokalt). Vanilla JS SPA i public/ - hela frontend ar en singl
 en enda index.html, all uppdatering av innehall sker via fetch + DOM
 utan sidomladdning.
 
+Responsiv design: alla sidor ska vara responsiva och renderas snyggt i
+webblasare pa olika enheter (mobil, surfplatta, desktop). Anvand alltid
+<meta name="viewport" content="width=device-width, initial-scale=1"> och
+media queries (@media) for brytpunkter.
+
 Databas: Anvand ALLTID App\Db::query() med platshallare (?). Skriv
 aldrig strang-konkatenerad SQL eller anropa PDO/mysqli direkt utanfor
 src/Db.php - CI stoppar PR:ar som bryter mot detta

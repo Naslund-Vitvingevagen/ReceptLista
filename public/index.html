@@ -169,6 +169,19 @@
     /* Sök + betyg + riktning på samma rad i filtret */
     #filter-body .betyg-row { display: flex; gap: 0.5rem; }
     #filter-body .betyg-row select { width: auto; }
+
+    /* Responsiv mobilanpassning: sidan ska renderas snyggt i webbläsare på alla enheter */
+    @media (max-width: 768px) {
+      body { padding: 1rem 0.75rem; }
+      h1 { font-size: 1.6rem; }
+      /* Stapla kolumnerna vertikalt istället för sida vid sida */
+      .layout { flex-direction: column; }
+      .left-col { min-width: 0; width: 100%; }
+      .right-col { width: 100%; }
+      /* Låt tabellen scrolla horisontellt istället för att klämmas ihop */
+      .card { overflow-x: auto; padding: 1rem; }
+      .modal { padding: 1.25rem; }
+    }
   </style>
 
 </head>
