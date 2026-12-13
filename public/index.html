@@ -184,6 +184,9 @@
     .sa-sources td { background: #f6f8fb; font-size: 0.82rem; color: var(--muted); }
     .shop-edit input { width: 100%; padding: 0.25rem 0.4rem; font-size: 0.85rem; }
     #recipe-table tr.highlight td { background: var(--accent-soft) !important; transition: background 0.3s; }
+    /* Recept utan URL i måltidsplanen: grå bakgrund = ingredienser måste läggas till manuellt */
+    #recipe-table tr.no-url td { background: #e0e0e0; color: #757575; }
+    #recipe-table tr.no-url td a { color: #9e9e9e; }
 
     /* Responsiv mobilanpassning: sidan ska renderas snyggt i webbläsare på alla enheter */
     @media (max-width: 768px) {
@@ -441,6 +444,11 @@
     recipes.forEach((r) => {
       const tr = document.createElement('tr');
       tr.dataset.receptid = r.receptid; // används för att hoppa till recept från inköpslistan
+      // I måltidsplanen: recept utan giltig URL får grå bakgrund (ingredienser måste läggas till manuellt)
+      if (state.mealplan && !/^https?:\/\/.+/i.test(r.URL || '')) {
+        tr.classList.add('no-url');
+        tr.title = 'Detta recept har ingen URL – ingredienser kan inte hämtas automatiskt. Lägg till dem manuellt i inköpslistan.';
+      }
       const tdId = document.createElement('td'); tdId.textContent = r.receptid;
       // Namn är en klickbar länk om URL är en riktig webbadress;
       // fritext (t.ex. hänvisning till receptbok) visas som dämpad text bredvid namnet

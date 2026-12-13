@@ -64,11 +64,22 @@ drag-and-drop och exporteras som en txt-lista.
   vid flera förekomster samma dag – ta bort den specifika raden, eller alla
   för receptet; spec: en "Ta bort"-länk per rad som tar bort just den
   planerade förekomsten).
+- **Recept utan giltig URL markeras med grå bakgrund** i måltidsplan-vyn
+  (CSS-klass `tr.no-url`, grå bakgrund `#e0e0e0` och dämpad text). Detta
+  gäller bara när måltidsplanen visas – i "alla recept" är raderna normala.
+  Tooltip på raden: "Detta recept har ingen URL – ingredienser kan inte
+  hämtas automatiskt. Lägg till dem manuellt i inköpslistan."
+  En URL är "giltig" om den börjar med `http://` eller `https://`.
 
 ### 4. Skapa inköpslista via Mistral API
 - Klick på "Skapa inköpslista" samlar alla recept i måltidsplanen (namn, URL,
   notering – noteringen antas innehålla ingredienser/mängder, annars hämtas
   ingredienser från receptsidan via URL om möjligt).
+- **Recept utan giltig URL filtreras bort server-side** innan Mistral anropas
+  – de kan inte bidra med några ingredienser automatiskt. En URL är giltig
+  om den börjar med `http://` eller `https://`. Sådana recept visas i stället
+  med grå bakgrund i måltidsplanen (se punkt 3) så användaren vet att
+  ingredienserna måste läggas till manuellt i inköpslistan.
 - Servern anropar Mistral API (server-side, nyckel från env) med alla recept
   och ber om strukturerad JSON: en lista med `{ ingrediens, mangd, enhet }`.
 - **Dubletter ska slås ihop och summeras** – men bara efter att alla mängder
@@ -139,6 +150,8 @@ drag-and-drop och exporteras som en txt-lista.
   "Ta bort" per rad tar bort receptet från måltidsplanen.
 - "Skapa inköpslista" anropar Mistral server-side och visar listan på ny sida
   med mängd + enhet per ingrediens, samt "Ta bort" och "Ändra" per rad.
+- **Recept utan giltig URL (ej http/https) exkluderas från AI-genereringen**
+  och markeras med grå bakgrund (`tr.no-url`) i måltidsplan-vyn.
 - Dublett-ingredienser slås ihop med summerad mängd i samma enhet; S+A-ikon
   visar ursprungliga värden vid klick.
 - Rader kan sorteras med drag-and-drop; "Skapa txt lista" ger en rad per

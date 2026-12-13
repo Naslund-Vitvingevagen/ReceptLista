@@ -48,6 +48,13 @@
       border-radius: 14px; padding: 0.9rem; margin-bottom: 0.75rem;
     }
     #all-done.show { display: block; }
+    #all-done .delete-btn {
+      display: block; margin: 0.6rem auto 0;
+      background: #c62828; color: #fff; border: 0; border-radius: 999px;
+      padding: 0.55rem 1.4rem; font-size: 1rem; font-weight: 700; cursor: pointer;
+    }
+    #all-done .delete-btn:active { transform: scale(0.96); }
+    #all-done .delete-btn:disabled { background: #9aa1ad; cursor: default; }
     #empty { background: #fff; border-radius: 14px; padding: 1.5rem; text-align: center; }
     @media (min-width: 768px) {
       body { max-width: 480px; margin: 0 auto; } /* smal kolumn även på surfplatta */
@@ -58,7 +65,10 @@
   <h1>Inköpslista</h1>
   <div class="muted">Tryck "Plockad" när du lagt varan i korgen.</div>
   <div id="status">Hämtar lista…</div>
-  <div id="all-done">Allt plockat</div>
+  <div id="all-done">
+    Allt plockat
+    <button type="button" id="delete-list-btn" class="delete-btn">Radera inköpslista</button>
+  </div>
   <ul id="list"></ul>
   <p id="empty" hidden>Ingen inköpslista är skapad än. Gå till huvudsidan och välj "Skapa inköpslista".</p>
 
@@ -149,6 +159,24 @@
   }
 
   function setStatus(msg) { $('#status').textContent = msg; }
+
+  // "Radera inköpslista"-knappen tömmer hela listan (DELETE utan id)
+  $('#delete-list-btn').addEventListener('click', async () => {
+    if (!confirm('Radera hela inköpslistan?')) return;
+    const btn = $('#delete-list-btn');
+    btn.disabled = true;
+    btn.textContent = 'Raderar…';
+    try {
+      const data = await api('api/shoppinglist.php', { method: 'DELETE' });
+      render(data.items || []);
+      setStatus('Inköpslistan är raderad');
+    } catch (err) {
+      setStatus('Fel: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Radera inköpslista';
+    }
+  });
 
   async function load() {
     try {

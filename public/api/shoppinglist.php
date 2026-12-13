@@ -111,15 +111,16 @@ if ($method === 'PUT' || $method === 'PATCH') {
     exit;
 }
 
-// DELETE ?id=N -> ta bort rad
+// DELETE ?id=N -> ta bort en rad; DELETE utan id -> radera HELA inköpslistan
 if ($method === 'DELETE') {
     $id = (int) ($_GET['id'] ?? 0);
-    if ($id <= 0) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Ogiltigt id']);
-        exit;
+    if ($id > 0) {
+        // Ta bort en enskild rad
+        Db::query('DELETE FROM shopping_list WHERE id = ?', [$id]);
+    } else {
+        // Ingen id angiven -> töm hela listan (används av "Radera inköpslista" på mobilsidan)
+        Db::query('DELETE FROM shopping_list');
     }
-    Db::query('DELETE FROM shopping_list WHERE id = ?', [$id]);
     echo json_encode(['items' => storedItems()]);
     exit;
 }
@@ -179,6 +180,13 @@ $recipes = Db::query(
     "SELECT receptid, Namn, URL, notering FROM recept WHERE receptid IN ($ph)",
     $receptIds
 )->fetchAll();
+
+// Filtrera bort recept utan giltig URL (t.ex. bara bokreferens eller namn).
+// Dessa kan inte ge ingredienser via AI och markeras i stället gråa i
+// måltidsplanen – användaren måste lägga till ingredienserna manuellt.
+$recipes = array_values(array_filter($recipes, function ($r) {
+    return preg_match('#^https?://#i', trim((string) $r['URL'])) === 1;
+}));
 
 // --- API-nyckel (server-side only) ---
 $apiKey = env('MISTRAL_API_KEY', '');
