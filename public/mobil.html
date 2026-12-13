@@ -66,7 +66,7 @@
   // Mobilsida för inköpslistan (spec 006): enkel lista + Plockad-knapp.
   // Poll var 15:e sekund – servern (shopping_list-tabellen) är källan till sanning.
   const $ = (sel) => document.querySelector(sel);
-  const POLL_MS = 15000;
+  const POLL_MS = 5000;
 
   // Varje webklient får ett eget id i en cookie – används för att ge varje
   // klient en egen färg på "Plockar"-knappen (så man ser vem som klickat)
@@ -154,7 +154,7 @@
     try {
       const data = await api('api/shoppinglist.php');
       render(data.items || []);
-      setStatus('Uppdaterad ' + new Date().toLocaleTimeString('sv-SE') + ' – kollar igen om 15 s');
+      setStatus('Uppdaterad ' + new Date().toLocaleTimeString('sv-SE') + ' – kollar igen om 5 s');
     } catch (err) {
       setStatus('Kunde inte hämta listan: ' + err.message);
     }
