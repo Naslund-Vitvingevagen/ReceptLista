@@ -42,6 +42,13 @@ if ($method === 'GET') {
         $params = array_merge($params, $tags, [count($tags)]);
     }
 
+    // Måltidsplan: mealplan=1 -> bara recept som finns i meal_plan (spec 006),
+    // och ta med vilka datum receptet är planerat (för "Ta bort från plan")
+    $mealplan = ($_GET['mealplan'] ?? '') === '1';
+    if ($mealplan) {
+        $where[] = 'receptid IN (SELECT DISTINCT recept_id FROM meal_plan)';
+    }
+
     // Betygsfilter: betyg utan riktning = exakt match; med riktning gt/lt = högre/lägre än
     $betyg = $_GET['betyg'] ?? '';
     $betygDir = $_GET['betyg_dir'] ?? '';
@@ -65,7 +72,11 @@ if ($method === 'GET') {
     }
     $dir = strtolower($_GET['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
 
-    $sql = 'SELECT receptid, URL, notering, Namn, betyg FROM recept';
+    // plan_datum (om receptet ligger i måltidsplanen) hämtas alltid – används
+    // för att växla mellan "Lägg till i måltidsplan" / "Ta bort från måltidsplan"
+    $sql = 'SELECT receptid, URL, notering, Namn, betyg,'
+        . ' (SELECT GROUP_CONCAT(mp.plan_datum ORDER BY mp.plan_datum) FROM meal_plan mp WHERE mp.recept_id = recept.receptid) AS plan_datum'
+        . ' FROM recept';
     if ($where !== []) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
     }

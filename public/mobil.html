@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Inköpslista – Mobil</title>
+  <style>
+    /* Mobiloptimerad: stora touchytor, tydlig text, ingen zoom */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 1rem 0.75rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 1.25rem;
+      line-height: 1.4;
+      background: #f4f6fa;
+      color: #1f2430;
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+    .muted { color: #6b7280; font-size: 0.95rem; }
+    #status { font-size: 0.85rem; color: #6b7280; margin-bottom: 0.75rem; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      display: flex; align-items: center; gap: 0.75rem;
+      background: #fff; border-radius: 14px;
+      padding: 0.9rem 1rem; margin-bottom: 0.6rem;
+      box-shadow: 0 2px 8px rgba(20,30,50,0.06);
+    }
+    li .item { flex: 1; min-width: 0; }
+    li .item .name { font-weight: 600; word-break: break-word; }
+    li .item .amount { color: #1976D2; font-weight: 600; white-space: nowrap; }
+    li.plockad .item .name, li.plockad .item .amount {
+      text-decoration: line-through;
+      color: #9aa1ad;
+    }
+    button.plockad-btn {
+      flex-shrink: 0;
+      font-size: 1.05rem; font-weight: 700;
+      padding: 0.7rem 1.1rem; min-width: 7rem;
+      border: 0; border-radius: 999px;
+      background: #1976D2; color: #fff; cursor: pointer;
+    }
+    button.plockad-btn:active { transform: scale(0.96); }
+    li.plockad button.plockad-btn { background: #9aa1ad; } /* samma grå som överstruken text */
+    #all-done {
+      display: none;
+      background: #e6f2e6; color: #2e7d32; font-weight: 700; text-align: center;
+      border-radius: 14px; padding: 0.9rem; margin-bottom: 0.75rem;
+    }
+    #all-done.show { display: block; }
+    #empty { background: #fff; border-radius: 14px; padding: 1.5rem; text-align: center; }
+    @media (min-width: 768px) {
+      body { max-width: 480px; margin: 0 auto; } /* smal kolumn även på surfplatta */
+    }
+  </style>
+</head>
+<body>
+  <h1>Inköpslista</h1>
+  <div class="muted">Tryck "Plockad" när du lagt varan i korgen.</div>
+  <div id="status">Hämtar lista…</div>
+  <div id="all-done">Allt plockat</div>
+  <ul id="list"></ul>
+  <p id="empty" hidden>Ingen inköpslista är skapad än. Gå till huvudsidan och välj "Skapa inköpslista".</p>
+
+  <script>
+  // Mobilsida för inköpslistan (spec 006): enkel lista + Plockad-knapp.
+  // Poll var 15:e sekund – servern (shopping_list-tabellen) är källan till sanning.
+  const $ = (sel) => document.querySelector(sel);
+  const POLL_MS = 15000;
+
+  // Varje webklient får ett eget id i en cookie – används för att ge varje
+  // klient en egen färg på "Plockar"-knappen (så man ser vem som klickat)
+  function getClientId() {
+    const m = document.cookie.match(/(?:^|;\s*)rl_client=([^;]+)/);
+    if (m) return decodeURIComponent(m[1]);
+    const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+    document.cookie = 'rl_client=' + encodeURIComponent(id) + '; max-age=31536000; path=/; SameSite=Lax';
+    return id;
+  }
+  const CLIENT_ID = getClientId();
+
+  // Färgpalett – klientens färg väljs deterministiskt från dess client_id
+  const PALETTE = ['#e53935','#8e24aa','#3949ab','#039be5','#00897b','#43a047','#f4511e','#6d4c41','#9e9d24','#d81b60'];
+  function clientColor(clientId) {
+    let h = 0;
+    for (let i = 0; i < clientId.length; i++) h = (h * 31 + clientId.charCodeAt(i)) >>> 0;
+    return PALETTE[h % PALETTE.length];
+  }
+
+  async function api(path, options = {}) {
+    const res = await fetch(path, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+
+  function render(items) {
+    const ul = $('#list');
+    ul.textContent = '';
+    $('#empty').hidden = items.length > 0;
+    // "Allt plockat" längst upp när alla rader är markerade
+    const allDone = items.length > 0 && items.every((it) => it.plockad);
+    $('#all-done').classList.toggle('show', allDone);
+    items.forEach((it) => {
+      const li = document.createElement('li');
+      // 3 lägen: plockad=1 -> "Plockad" (rad överstruken); plockar_client satt -> "Plockar"
+      if (it.plockad) li.classList.add('plockad');
+      const div = document.createElement('div');
+      div.className = 'item';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = it.ingrediens;
+      const amount = document.createElement('div');
+      amount.className = 'amount';
+      amount.textContent = it.mangd + ' ' + it.enhet;
+      div.append(name, amount);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'plockad-btn';
+      if (it.plockad) {
+        btn.textContent = 'Plockad';
+      } else if (it.plockar_client) {
+        btn.textContent = 'Plockar';
+        // egen färg per webklient (från cookie-id som sparats på servern)
+        btn.style.background = clientColor(it.plockar_client);
+      } else {
+        btn.textContent = 'Plocka';
+      }
+      btn.setAttribute('aria-pressed', it.plockad ? 'true' : 'false');
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          const data = await api('api/shoppinglist.php?id=' + encodeURIComponent(it.id), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ client_id: CLIENT_ID }),
+          });
+          render(data.items);
+          setStatus('Uppdaterad ' + new Date().toLocaleTimeString('sv-SE'));
+        } catch (err) {
+          setStatus('Fel: ' + err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      li.append(div, btn);
+      ul.appendChild(li);
+    });
+  }
+
+  function setStatus(msg) { $('#status').textContent = msg; }
+
+  async function load() {
+    try {
+      const data = await api('api/shoppinglist.php');
+      render(data.items || []);
+      setStatus('Uppdaterad ' + new Date().toLocaleTimeString('sv-SE') + ' – kollar igen om 15 s');
+    } catch (err) {
+      setStatus('Kunde inte hämta listan: ' + err.message);
+    }
+  }
+
+  load();
+  setInterval(load, POLL_MS);
+  </script>
+</body>
+</html>

@@ -45,9 +45,32 @@ Kopplingstabell för många-till-många-relationen mellan `recept` och `recept_t
 | tag_id | INT | Referens till recept_tags.tag_id | FOREIGN KEY, NOT NULL |
 | PRIMARY KEY | - | - | (recept_id, tag_id) |
 
+### 4. `meal_plan`
+Tabell för måltidsplanen (spec 006): ett recept kan planeras flera olika dagar.
+
+| Kolumn | Datatyp | Beskrivning | Constraint |
+|--------|---------|-------------|------------|
+| recept_id | INT | Referens till recept.receptid | FOREIGN KEY, NOT NULL |
+| plan_datum | DATE | Vilken dag receptet är planerat | NOT NULL |
+| PRIMARY KEY | - | - | (recept_id, plan_datum) |
+
+### 5. `shopping_list`
+Tabell för den senast genererade inköpslistan (spec 006, används av mobilsidan).
+
+| Kolumn | Datatyp | Beskrivning | Constraint |
+|--------|---------|-------------|------------|
+| id | INT | Unikt ID för raden | PRIMARY KEY, AUTO_INCREMENT |
+| ingrediens | VARCHAR(100) | Ingrediensnamn | NOT NULL |
+| mangd | DECIMAL(12,3) | Mängd | NOT NULL, DEFAULT 1 |
+| enhet | VARCHAR(20) | Enhet (g, ml, st, ...) | NOT NULL, DEFAULT 'st' |
+| plockad | TINYINT(1) | 1 = plockad i butiken (mobilsidan) | NOT NULL, DEFAULT 0 |
+| plockar_client | VARCHAR(64) | client_id (cookie) för klienten i läget "Plockar" | NULL |
+| sort_order | INT | Sorteringsordning (drag-and-drop) | NOT NULL, DEFAULT 0 |
+
 ## Foreign Key Constraints
 - `recept_tag_lista.recept_id` → `recept.receptid` (ON DELETE CASCADE)
 - `recept_tag_lista.tag_id` → `recept_tags.tag_id` (ON DELETE CASCADE)
+- `meal_plan.recept_id` → `recept.receptid` (ON DELETE CASCADE)
 
 ## Acceptanskriterier
 - Scriptet `database_init/init_database.sql` ska kunna köras utan fel i MariaDB 10.11

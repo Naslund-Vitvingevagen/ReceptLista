@@ -113,7 +113,7 @@
 
     /* Tabell */
     table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 0.7rem 0.75rem; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+    th, td { text-align: left; padding: 0.7rem 0.75rem; border-bottom: 1.5px solid #000; vertical-align: top; }
     th {
       background: #f6f8fb; color: var(--muted);
       font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700;
@@ -122,7 +122,6 @@
     th:first-child { border-radius: 10px 0 0 0; }
     th:last-child { border-radius: 0 10px 0 0; }
     th .arrow { font-size: 0.7rem; margin-left: 0.25rem; color: var(--accent); }
-    tbody tr:nth-child(even) td { background: #e8e8e8; } /* varannat recept: grå, men hälften så mörk som ramen (#d0d0d0) */
     tbody tr:hover td { background: #f8fafd; }
     td { font-size: 0.92rem; }
 
@@ -169,6 +168,22 @@
     /* Sök + betyg + riktning på samma rad i filtret */
     #filter-body .betyg-row { display: flex; gap: 0.5rem; }
     #filter-body .betyg-row select { width: auto; }
+
+    /* Meny högst upp i Recept-sektionen (spec 006: måltidsplan + inköpslista) */
+    .menu-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: -0.5rem 0 1rem; }
+    .menu-bar button { font-size: 0.85rem; padding: 0.4rem 0.9rem; }
+    .menu-bar button.active { background: var(--green); }
+    .menu-bar .danger-btn { background: #c62828; }
+    .menu-bar .danger-btn:hover { background: #a01f1f; }
+
+    /* Inköpslista (spec 006) */
+    #shop-table td.drag { cursor: grab; text-align: center; user-select: none; }
+    #shop-table tr.dragging { opacity: 0.4; }
+    #shop-table tr.drag-over td { border-top: 2px solid var(--accent); }
+    .sa-badge { display: inline-block; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid var(--accent); border-radius: 6px; padding: 0.05rem 0.35rem; font-size: 0.7rem; font-weight: 700; cursor: pointer; margin-left: 0.4rem; }
+    .sa-sources td { background: #f6f8fb; font-size: 0.82rem; color: var(--muted); }
+    .shop-edit input { width: 100%; padding: 0.25rem 0.4rem; font-size: 0.85rem; }
+    #recipe-table tr.highlight td { background: var(--accent-soft) !important; transition: background 0.3s; }
 
     /* Responsiv mobilanpassning: sidan ska renderas snyggt i webbläsare på alla enheter */
     @media (max-width: 768px) {
@@ -275,9 +290,14 @@
       </div>
     </div>
 
-    <!-- Lista med sorterbara kolumner (spec 003) -->
-    <div class="card">
+    <!-- Lista med sorterbara kolumner (spec 003) + meny för måltidsplan/inköpslista (spec 006) -->
+    <div class="card" id="recipe-card">
       <h2>Recept <span class="muted" id="count"></span></h2>
+      <div class="menu-bar">
+        <button type="button" id="toggle-mealplan">Visa måltidsplan</button>
+        <button type="button" id="clear-mealplan" class="danger-btn" hidden>Radera Måltidsplan</button>
+        <button type="button" id="create-shoppinglist">Skapa inköpslista</button>
+      </div>
       <table id="recipe-table">
         <thead>
           <tr>
@@ -292,6 +312,47 @@
         <tbody id="recipe-body"></tbody>
       </table>
       <p class="muted" id="empty-msg" hidden>Inga recept matchar.</p>
+    </div>
+
+    <!-- Inköpslista genererad från måltidsplanen (spec 006) -->
+    <div class="card" id="shopping-card" hidden>
+      <h2>Inköpslista <span class="muted" id="shop-count"></span></h2>
+      <p class="muted">Dra raderna (⠿) för att sortera i den ordning varorna dyker upp i butiken. Klicka på S+A för att se ursprungliga värden.</p>
+      <table id="shop-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Ingrediens</th>
+            <th>Mängd</th>
+            <th>Enhet</th>
+            <th></th>
+            <th>Åtgärder</th>
+          </tr>
+        </thead>
+        <tbody id="shop-body"></tbody>
+      </table>
+      <p class="muted" id="shop-empty" hidden>Inga ingredienser.</p>
+      <form id="shop-add-form" style="margin-top:1rem; display:flex; gap:0.5rem; flex-wrap:wrap; align-items:flex-end;">
+        <div>
+          <label for="shop-new-ing">Ingrediens</label>
+          <input type="text" id="shop-new-ing" placeholder="t.ex. mjölk" required>
+        </div>
+        <div>
+          <label for="shop-new-mangd">Mängd</label>
+          <input type="text" id="shop-new-mangd" inputmode="decimal" placeholder="t.ex. 2" required style="width:6rem">
+        </div>
+        <div>
+          <label for="shop-new-enhet">Enhet</label>
+          <input type="text" id="shop-new-enhet" placeholder="t.ex. dl" style="width:5rem">
+        </div>
+        <button type="submit">Lägg till</button>
+      </form>
+      <div style="margin-top:1rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button type="button" id="open-mobile">Mobil</button>
+        <button type="button" id="shop-txt">Skapa txt lista</button>
+        <button type="button" id="shop-close">Stäng</button>
+      </div>
+      <span class="error" id="shop-error"></span>
     </div>
     </div><!-- /right-col -->
     </div><!-- /layout -->
@@ -318,7 +379,7 @@
 
   <script>
   // Enkel SPA: all uppdatering sker via fetch + DOM, utan sidomladdning.
-  const state = { q: '', tags: [], betyg: '', betyg_dir: '', sort: 'receptid', dir: 'desc' };
+  const state = { q: '', tags: [], betyg: '', betyg_dir: '', sort: 'receptid', dir: 'desc', mealplan: false };
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -379,6 +440,7 @@
     $('#empty-msg').hidden = recipes.length > 0;
     recipes.forEach((r) => {
       const tr = document.createElement('tr');
+      tr.dataset.receptid = r.receptid; // används för att hoppa till recept från inköpslistan
       const tdId = document.createElement('td'); tdId.textContent = r.receptid;
       // Namn är en klickbar länk om URL är en riktig webbadress;
       // fritext (t.ex. hänvisning till receptbok) visas som dämpad text bredvid namnet
@@ -412,13 +474,40 @@
       edit.textContent = 'Ändra';
       edit.dataset.action = 'edit';
       edit.dataset.id = r.receptid;
-      const del = document.createElement('a');
-      del.href = '#';
-      del.textContent = 'Ta bort';
-      del.dataset.action = 'delete';
-      del.dataset.id = r.receptid;
-      del.className = 'danger';
-      tdActions.append(edit, del);
+      tdActions.append(edit);
+      // Om receptet ligger i måltidsplanen visas bara "Ta bort från måltidsplan"
+      // (nedan) – "Ta bort" (radera receptet) döljs för att undvika misstag
+      if (!r.plan_datum) {
+        const del = document.createElement('a');
+        del.href = '#';
+        del.textContent = 'Ta bort';
+        del.dataset.action = 'delete';
+        del.dataset.id = r.receptid;
+        del.className = 'danger';
+        tdActions.appendChild(del);
+      }
+      // Spec 006: en länk per rad som växlar – ligger receptet i måltidsplanen
+      // visas "Ta bort från måltidsplan" (en per planerat datum), annars
+      // "Lägg till i måltidsplan"
+      if (r.plan_datum) {
+        String(r.plan_datum).split(',').forEach((d) => {
+          const un = document.createElement('a');
+          un.href = '#';
+          un.textContent = 'Ta bort från måltidsplan';
+          un.dataset.action = 'unplan';
+          un.dataset.id = r.receptid;
+          un.dataset.datum = d;
+          un.className = 'danger';
+          tdActions.appendChild(un);
+        });
+      } else {
+        const plan = document.createElement('a');
+        plan.href = '#';
+        plan.textContent = 'Lägg till i måltidsplan';
+        plan.dataset.action = 'plan';
+        plan.dataset.id = r.receptid;
+        tdActions.appendChild(plan);
+      }
       tr.append(tdId, tdNamn, tdNot, tdBetyg, tdTags, tdActions);
       body.appendChild(tr);
     });
@@ -439,6 +528,7 @@
     }
     p.set('sort', state.sort);
     p.set('dir', state.dir);
+    if (state.mealplan) p.set('mealplan', '1'); // spec 006: bara recept i måltidsplanen
     const data = await api('api/recipes.php?' + p.toString());
     renderRecipes(data.recipes);
   }
@@ -508,8 +598,9 @@
   });
 
   $('#clear-filters').addEventListener('click', () => {
-    state.q = ''; state.tags = []; state.betyg = ''; state.betyg_dir = '';
+    state.q = ''; state.tags = []; state.betyg = ''; state.betyg_dir = ''; state.mealplan = false;
     $('#q').value = ''; $('#betyg').value = ''; $('#betyg_dir').value = '';
+    setMealplanView(false);
     loadTags().then(loadRecipes);
   });
 
@@ -581,6 +672,26 @@
         loadTags().then(loadRecipes);
       } catch (err) {
         alert('Kunde inte ta bort: ' + err.message);
+      }
+    } else if (link.dataset.action === 'plan') {
+      // Spec 006: lägg till i måltidsplanen med dagens datum
+      try {
+        await api('api/mealplan.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recept_id: Number(id) }),
+        });
+        loadRecipes(); // ladda om så länken växlar till "Ta bort från måltidsplan"
+      } catch (err) {
+        alert('Kunde inte lägga till i måltidsplanen: ' + err.message);
+      }
+    } else if (link.dataset.action === 'unplan') {
+      // Spec 006: ta bort just denna planerade förekomst (recept_id + datum)
+      try {
+        await api('api/mealplan.php?id=' + encodeURIComponent(id) + '&datum=' + encodeURIComponent(link.dataset.datum), { method: 'DELETE' });
+        loadRecipes();
+      } catch (err) {
+        alert('Kunde inte ta bort från måltidsplanen: ' + err.message);
       }
     }
   });
@@ -721,6 +832,247 @@
     } catch (err) {
       $('#tag-error').textContent = err.message;
     }
+  });
+
+  // ---- Måltidsplan + inköpslista (spec 006) ----
+  function setMealplanView(on) {
+    state.mealplan = on;
+    $('#toggle-mealplan').textContent = on ? 'Visa alla recept' : 'Visa måltidsplan';
+    $('#toggle-mealplan').classList.toggle('active', on);
+    $('#clear-mealplan').hidden = !on; // "Radera Måltidsplan" visas bara i måltidsplan-vyn
+  }
+
+  // Radera hela måltidsplanen (spec 006)
+  $('#clear-mealplan').addEventListener('click', async () => {
+    if (!confirm('Radera hela måltidsplanen? Alla planerade recept tas bort.')) return;
+    try {
+      await api('api/mealplan.php', { method: 'DELETE' });
+      loadRecipes();
+    } catch (err) {
+      alert('Kunde inte radera måltidsplanen: ' + err.message);
+    }
+  });
+
+  $('#toggle-mealplan').addEventListener('click', () => {
+    setMealplanView(!state.mealplan);
+    loadRecipes();
+  });
+
+  // --- Inköpslista ---
+  let shoppingItems = [];   // [{ingrediens, mangd, enhet, merged, sources}]
+  let dragIndex = null;
+
+  $('#create-shoppinglist').addEventListener('click', async () => {
+    $('#shop-error').textContent = '';
+    $('#create-shoppinglist').textContent = 'Hämtar inköpslista…';
+    try {
+      const data = await api('api/shoppinglist.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mealplan: true }),
+      });
+      shoppingItems = data.items || [];
+      renderShopping();
+      $('#shopping-card').hidden = false;
+      $('#shopping-card').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      $('#shop-error').textContent = 'Kunde inte skapa inköpslista: ' + err.message;
+    } finally {
+      $('#create-shoppinglist').textContent = 'Skapa inköpslista';
+    }
+  });
+
+  $('#shop-close').addEventListener('click', () => { $('#shopping-card').hidden = true; });
+
+  // "Mobil"-knapp: öppna mobilvyn (public/mobil.html) i ny flik
+  $('#open-mobile').addEventListener('click', () => { window.open('mobil.html', '_blank'); });
+
+  function renderShopping() {
+    const body = $('#shop-body');
+    body.textContent = '';
+    $('#shop-count').textContent = '(' + shoppingItems.length + ')';
+    $('#shop-empty').hidden = shoppingItems.length > 0;
+    shoppingItems.forEach((it, i) => {
+      const tr = document.createElement('tr');
+      tr.draggable = true;
+      tr.dataset.index = i;
+
+      const tdDrag = document.createElement('td');
+      tdDrag.className = 'drag';
+      tdDrag.textContent = '⠿';
+      const tdIng = document.createElement('td'); tdIng.textContent = it.ingrediens;
+      const tdMangd = document.createElement('td'); tdMangd.textContent = it.mangd;
+      const tdEnhet = document.createElement('td'); tdEnhet.textContent = it.enhet;
+      const tdBadge = document.createElement('td');
+      if (it.merged) {
+        const badge = document.createElement('span');
+        badge.className = 'sa-badge';
+        badge.textContent = 'S+A';
+        badge.title = 'Sammanslagen och adderad – klicka för att se ursprungliga värden';
+        badge.addEventListener('click', () => toggleSources(tr, it));
+        tdBadge.appendChild(badge);
+      }
+      const tdActions = document.createElement('td');
+      tdActions.className = 'actions';
+      const edit = document.createElement('a');
+      edit.href = '#'; edit.textContent = 'Ändra';
+      edit.addEventListener('click', (e) => { e.preventDefault(); startEditRow(tr, i); });
+      const del = document.createElement('a');
+      del.href = '#'; del.textContent = 'Ta bort'; del.className = 'danger';
+      del.addEventListener('click', async (e) => {
+        e.preventDefault();
+        try {
+          const data = await api('api/shoppinglist.php?id=' + encodeURIComponent(it.id), { method: 'DELETE' });
+          shoppingItems = data.items || [];
+          renderShopping();
+        } catch (err) { $('#shop-error').textContent = 'Kunde inte ta bort: ' + err.message; }
+      });
+      tdActions.append(edit, del);
+
+      tr.append(tdDrag, tdIng, tdMangd, tdEnhet, tdBadge, tdActions);
+      // Drag-and-drop för att sortera i butiksordning
+      tr.addEventListener('dragstart', () => { dragIndex = i; tr.classList.add('dragging'); });
+      tr.addEventListener('dragend', () => { tr.classList.remove('dragging'); dragIndex = null;
+        document.querySelectorAll('#shop-body tr.drag-over').forEach((r) => r.classList.remove('drag-over')); });
+      tr.addEventListener('dragover', (e) => { e.preventDefault(); tr.classList.add('drag-over'); });
+      tr.addEventListener('dragleave', () => tr.classList.remove('drag-over'));
+      tr.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        tr.classList.remove('drag-over');
+        if (dragIndex === null || dragIndex === i) return;
+        const [moved] = shoppingItems.splice(dragIndex, 1);
+        shoppingItems.splice(i, 0, moved);
+        dragIndex = null;
+        renderShopping();
+        // spara ny ordning på servern (så mobilvyn får samma ordning)
+        try {
+          await api('api/shoppinglist.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order: shoppingItems.map((x) => x.id) }),
+          });
+        } catch (err) { /* ordningen sparas lokalt även om servern svarar fel */ }
+      });
+
+      body.appendChild(tr);
+    });
+  }
+
+  // S+A: visa/dölj rad med ursprungliga värden (recept + mängd + enhet per källa).
+  // Klick på receptnamnet hoppar till det receptet i receptlistan.
+  function toggleSources(afterTr, item) {
+    const existing = afterTr.nextElementSibling;
+    if (existing && existing.classList.contains('sa-sources')) {
+      existing.remove();
+      return;
+    }
+    const tr = document.createElement('tr');
+    tr.className = 'sa-sources';
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.append('Ursprungliga värden: ');
+    (item.sources || []).forEach((s, idx) => {
+      if (idx > 0) td.append('  +  ');
+      if (s.recept_id) {
+        const link = document.createElement('a');
+        link.href = '#';
+        link.textContent = s.recept || ('Recept ' + s.recept_id);
+        link.title = 'Visa receptet i listan';
+        link.addEventListener('click', (e) => { e.preventDefault(); goToRecipe(s.recept_id); });
+        td.appendChild(link);
+        td.append(' ');
+      } else if (s.recept) {
+        td.append(s.recept + ' ');
+      }
+      td.append(s.mangd + ' ' + s.enhet);
+    });
+    tr.appendChild(td);
+    afterTr.after(tr);
+  }
+
+  // Hoppa till ett recept i receptlistan (från S+A-länk i inköpslistan)
+  async function goToRecipe(receptId) {
+    $('#shopping-card').hidden = true;
+    if (state.mealplan) setMealplanView(false);
+    await loadRecipes();
+    const tr = document.querySelector('#recipe-body tr[data-receptid="' + receptId + '"]');
+    if (tr) {
+      tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      tr.classList.add('highlight');
+      setTimeout(() => tr.classList.remove('highlight'), 3000);
+    }
+  }
+
+  // Lägg till ingrediens manuellt i inköpslistan (sparas även på servern)
+  $('#shop-add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ing = $('#shop-new-ing').value.trim();
+    const m = parseFloat($('#shop-new-mangd').value.replace(',', '.'));
+    if (!ing || !isFinite(m) || m <= 0) { $('#shop-error').textContent = 'Ange ingrediens och en giltig mängd.'; return; }
+    $('#shop-error').textContent = '';
+    try {
+      const data = await api('api/shoppinglist.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ add: { ingrediens: ing, mangd: m, enhet: $('#shop-new-enhet').value.trim() || 'st' } }),
+      });
+      shoppingItems = data.items || [];
+      e.target.reset();
+      renderShopping();
+    } catch (err) { $('#shop-error').textContent = 'Kunde inte lägga till: ' + err.message; }
+  });
+
+  // Ändra rad inline: ingrediens, mängd, enhet blir tillfälliga input-fält
+  function startEditRow(tr, i) {
+    const it = shoppingItems[i];
+    const cells = tr.querySelectorAll('td');
+    cells[1].innerHTML = '';
+    cells[2].innerHTML = '';
+    cells[3].innerHTML = '';
+    const mk = (val, cls) => { const inp = document.createElement('input'); inp.value = val; inp.className = cls; return inp; };
+    const ing = mk(it.ingrediens, 'shop-edit'); ing.dataset.field = 'ingrediens';
+    const mangd = mk(it.mangd, 'shop-edit'); mangd.dataset.field = 'mangd'; mangd.inputMode = 'decimal';
+    const enhet = mk(it.enhet, 'shop-edit'); enhet.dataset.field = 'enhet';
+    cells[1].appendChild(ing); cells[2].appendChild(mangd); cells[3].appendChild(enhet);
+    const actions = cells[5];
+    actions.innerHTML = '';
+    const save = document.createElement('a');
+    save.href = '#'; save.textContent = 'Spara';
+    save.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const vals = {};
+      tr.querySelectorAll('input').forEach((inp) => { vals[inp.dataset.field] = inp.value; });
+      const m = parseFloat(String(vals.mangd).replace(',', '.'));
+      if (!vals.ingrediens.trim() || !isFinite(m) || m <= 0) { alert('Ogiltig ingrediens eller mängd.'); return; }
+      try {
+        const data = await api('api/shoppinglist.php?id=' + encodeURIComponent(it.id), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ingrediens: vals.ingrediens.trim(), mangd: m, enhet: vals.enhet.trim() || 'st' }),
+        });
+        shoppingItems = data.items || [];
+        renderShopping();
+      } catch (err) { $('#shop-error').textContent = 'Kunde inte spara: ' + err.message; }
+    });
+    const cancel = document.createElement('a');
+    cancel.href = '#'; cancel.textContent = 'Avbryt';
+    cancel.addEventListener('click', (e) => { e.preventDefault(); renderShopping(); });
+    actions.append(save, cancel);
+  }
+
+  // Skapa txt-lista: en ingrediens per rad, i aktuell sorteringsordning.
+  // Ingrediensnamnet paddas till samma bredd så mängden hamnar i en jämn kolumn.
+  $('#shop-txt').addEventListener('click', () => {
+    const width = Math.max(0, ...shoppingItems.map((it) => it.ingrediens.length)) + 2;
+    const lines = shoppingItems.map((it) =>
+      it.ingrediens.padEnd(width) + it.mangd + ' ' + it.enhet
+    );
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'inkopslista.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
   });
 
   loadTags().then(loadRecipes);

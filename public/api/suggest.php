@@ -49,10 +49,13 @@ if ($apiKey === '') {
     exit;
 }
 
-// --- Alla giltiga taggar från DB ---
-$tags = Db::query('SELECT tag_id, tag_name FROM recept_tags ORDER BY tag_name')->fetchAll();
+// --- Alla giltiga taggar från DB (inkl. beskrivning som ger LLM:en kontext) ---
+$tags = Db::query('SELECT tag_id, tag_name, tag_description FROM recept_tags ORDER BY tag_name')->fetchAll();
 $validIds = array_map(fn($t) => (int) $t['tag_id'], $tags);
-$tagList = array_map(fn($t) => $t['tag_id'] . '=' . $t['tag_name'], $tags);
+$tagList = array_map(
+    fn($t) => $t['tag_id'] . '=' . $t['tag_name'] . (!empty($t['tag_description']) ? ' (' . $t['tag_description'] . ')' : ''),
+    $tags
+);
 
 // --- Hämta sidan (max 100 KB, timeout 5 s) ---
 $pageText = fetchPageText($url);
@@ -127,7 +130,7 @@ function callMistral(string $apiKey, string $url, string $context, array $tagLis
     $system = 'Du får innehåll från en receptsida (eller bara en URL) och en lista med giltiga taggar. '
         . 'Svara ENDAST med JSON på formen {"Namn": "<kort namn på receptet, max 30 tecken>", "tags": [<tag_id>, ...]} '
         . 'där "tags" bara får innehålla heltals-id:n från tagglistan. Ingen förklaring, bara JSON.';
-    $user = "URL: $url\n\nTaggar (id=namn):\n" . implode(', ', $tagList) . "\n\n$context";
+    $user = "URL: $url\n\nTaggar (id=namn, beskrivning inom parentes):\n" . implode(', ', $tagList) . "\n\n$context";
 
     $payload = json_encode([
         'model' => 'mistral-small-latest',
