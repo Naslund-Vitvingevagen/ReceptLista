@@ -70,6 +70,10 @@ drag-and-drop och exporteras som en txt-lista.
   Tooltip på raden: "Detta recept har ingen URL – ingredienser kan inte
   hämtas automatiskt. Lägg till dem manuellt i inköpslistan."
   En URL är "giltig" om den börjar med `http://` eller `https://`.
+- När måltidsplanen innehåller minst en grå rad (utan URL) visas texten
+  **"Gråa rader har inte lagts till i inköpslistan"** bredvid knappen
+  "Skapa inköpslista" (element `#gray-warning`), som en påminnelse om att
+  dessa ingredienser måste läggas till manuellt.
 
 ### 4. Skapa inköpslista via Mistral API
 - Klick på "Skapa inköpslista" samlar alla recept i måltidsplanen (namn, URL,
@@ -151,7 +155,9 @@ drag-and-drop och exporteras som en txt-lista.
 - "Skapa inköpslista" anropar Mistral server-side och visar listan på ny sida
   med mängd + enhet per ingrediens, samt "Ta bort" och "Ändra" per rad.
 - **Recept utan giltig URL (ej http/https) exkluderas från AI-genereringen**
-  och markeras med grå bakgrund (`tr.no-url`) i måltidsplan-vyn.
+  och markeras med grå bakgrund (`tr.no-url`) i måltidsplan-vyn. Vid gråa
+  rader visas även varningstexten "Gråa rader har inte lagts till i
+  inköpslistan" bredvid "Skapa inköpslista"-knappen.
 - Dublett-ingredienser slås ihop med summerad mängd i samma enhet; S+A-ikon
   visar ursprungliga värden vid klick.
 - Rader kan sorteras med drag-and-drop; "Skapa txt lista" ger en rad per
