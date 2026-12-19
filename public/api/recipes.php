@@ -73,9 +73,13 @@ if ($method === 'GET') {
     $dir = strtolower($_GET['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
 
     // plan_datum (om receptet ligger i måltidsplanen) hämtas alltid – används
-    // för att växla mellan "Lägg till i måltidsplan" / "Ta bort från måltidsplan"
+    // för att växla mellan "Lägg till i måltidsplan" / "Ta bort från måltidsplan".
+    // har_sparad_lista visar om receptet har en sparad ingredienslista
+    // (användaren har klistrat in ingredienser tidigare) – då behövs ingen
+    // URL för att skapa inköpslista.
     $sql = 'SELECT receptid, URL, notering, Namn, betyg,'
-        . ' (SELECT GROUP_CONCAT(mp.plan_datum ORDER BY mp.plan_datum) FROM meal_plan mp WHERE mp.recept_id = recept.receptid) AS plan_datum'
+        . ' (SELECT GROUP_CONCAT(mp.plan_datum ORDER BY mp.plan_datum) FROM meal_plan mp WHERE mp.recept_id = recept.receptid) AS plan_datum,'
+        . ' (SELECT COUNT(*) FROM recept_ingredienslista ril WHERE ril.recept_id = recept.receptid) AS har_sparad_lista'
         . ' FROM recept';
     if ($where !== []) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -107,6 +111,7 @@ if ($method === 'GET') {
     foreach ($recipes as &$rec) {
         $rec['receptid'] = (int) $rec['receptid'];
         $rec['betyg'] = (int) $rec['betyg'];
+        $rec['har_sparad_lista'] = (int) $rec['har_sparad_lista'];
         $rec['tags'] = $tagsByRecipe[$rec['receptid']] ?? [];
     }
     unset($rec);

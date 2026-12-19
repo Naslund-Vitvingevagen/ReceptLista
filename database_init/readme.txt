@@ -1,11 +1,16 @@
 Databasinitialisering för ReceptDB
 =====================================
 
-Filer i denna mapp:
-------------------
-1. init_database.sql       - Skapar databasen ReceptDB och alla tabeller
-2. init.test_database.sql  - Skapar testdatabasen ReceptDB_test (samma tabeller, för tester)
-3. create_users.sql        - Skapar nödvändiga användare (med lösenord)
+SQL-filer i denna mapp:
+-----------------------
+1. init_database.sql               - Skapar databasen ReceptDB och alla tabeller
+2. init.test_database.sql          - Skapar testdatabasen ReceptDB_test (samma tabeller, för tester)
+3. create_users.sql                - Skapar nödvändiga användare (med lösenord)
+4. add_typ_to_shopping_list.sql    - Uppdaterar en befintlig ReceptDB med nyare kolumner
+                                     och tabeller för inköpslistan, kategorier och
+                                     sparade ingredienslistor
+5. fix_tag_vegetariskt_julmat.sql  - Engångskorrigering av en tagg (kör inte om i onödan)
+6. import_recept_vi_gillar.sql     - Engångsimport av recept från wikin (kör inte om i onödan)
 
 Användningsinstruktioner:
 ------------------------
@@ -29,6 +34,26 @@ Användningsinstruktioner:
 
    Via MySQL-klient:
    mysql -u root -p < init.test_database.sql
+
+
+1c. UPPDATERA EN BEFINTLIG PRODUKTIONSDATABAS (ReceptDB på NAS:en):
+   Om databasen och tabellerna redan finns ska du inte skapa dem på nytt.
+   Kör i stället add_typ_to_shopping_list.sql. Den lägger till de nyare
+   kolumnerna och tabellerna som den aktuella koden använder, bland annat
+   recept_ingredienslista för sparade ingredienslistor per recept.
+
+   I phpMyAdmin:
+   - Välj databasen ReceptDB
+   - Öppna SQL-fliken
+   - Klistra in hela innehållet från add_typ_to_shopping_list.sql och klicka "Kör"
+
+   Via MySQL-klient:
+   mysql -u root -p < add_typ_to_shopping_list.sql
+
+   Scriptet innehåller USE ReceptDB och IF NOT EXISTS, så det är säkert att
+   köra flera gånger. Kör migreringen innan du laddar upp uppdaterade PHP-filer.
+   För en befintlig TESTdatabas måste du först ändra USE ReceptDB till
+   USE ReceptDB_test, så att migreringen inte körs mot produktionsdatabasen.
 
 
 2. SKAPA ANVÄNDARE (med lösenord):

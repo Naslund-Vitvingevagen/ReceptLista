@@ -3,6 +3,8 @@
 // GET    - lista över måltidsplanen (recept + plan_datum), senaste datum sist eller först enligt sort
 // POST   - lägg till recept i måltidsplanen {recept_id, plan_datum?} -> 201 (plan_datum default: idag)
 // DELETE - ta bort en planerad förekomst (?id=<recept_id>&datum=<YYYY-MM-DD>) -> 200
+// DELETE utan id/datum raderar HELA måltidsplanen OCH hela inköpslistan
+// (shopping_list) – inköpslistan bygger på måltidsplanen.
 
 // Hitta app-roten: lokalt är det projektroten, på NAS:en ligger koden
 // utanför webroten i /volume1/webapps/receptdb
@@ -73,10 +75,14 @@ if ($method === 'POST') {
 if ($method === 'DELETE') {
     $id = (int) ($_GET['id'] ?? 0);
     $datum = trim((string) ($_GET['datum'] ?? ''));
-    // Utan id/datum: radera HELA måltidsplanen (spec 006, "Radera Måltidsplan")
+    // Utan id/datum: radera HELA måltidsplanen (spec 006, "Radera Måltidsplan").
+    // Hela inköpslistan raderas också – den bygger på måltidsplanen och ska
+    // inte leva vidare utan den. (Enskilda borttagna recept påverkar däremot
+    // inte listan; den uppdateras nästa gång "Skapa inköpslista" klickas.)
     if ($id <= 0 && $datum === '') {
         $stmt = Db::query('DELETE FROM meal_plan');
-        echo json_encode(['deleted' => 'all', 'antal' => $stmt->rowCount()]);
+        Db::query('DELETE FROM shopping_list');
+        echo json_encode(['deleted' => 'all', 'antal' => $stmt->rowCount(), 'shopping_list_raderad' => true]);
         exit;
     }
     $dt = DateTime::createFromFormat('Y-m-d', $datum);

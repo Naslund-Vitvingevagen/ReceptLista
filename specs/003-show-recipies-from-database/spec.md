@@ -59,6 +59,9 @@ med möjlighet att söka, filtrera på taggar och betyg samt sortera listan.
   - `sort`      – kolumn att sortera på: receptid, URL, notering, Namn, betyg
   - `dir`       – `asc` eller `desc`
 - Svar: JSON med lista av recept, där varje recept inkluderar sina taggar.
+  Dessutom ingår `plan_datum` (planerade datum i måltidsplanen) och
+  `har_sparad_lista` (1 om receptet har en sparad ingredienslista, annars 0).
+  Dessa två fält och deras användning beskrivs i spec 006.
 - Felaktiga parametrar (t.ex. ogiltig sort-kolumn) ska svaras med 400,
   aldrig användas direkt i SQL (whitelist mot tillåtna kolumner).
 
