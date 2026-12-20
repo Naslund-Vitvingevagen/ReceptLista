@@ -401,7 +401,7 @@
   <div id="ing-modal" class="modal-overlay" hidden>
     <div class="modal">
       <h2 id="ing-modal-title">Ingredienslista</h2>
-      <p class="muted" style="font-size:0.85rem;margin-top:-0.5rem">
+      <p class="muted" id="ing-hint" style="font-size:0.85rem;margin-top:-0.5rem">
         Texten sparas kopplad till receptet och används nästa gång du skapar inköpslista
         – då behöver receptsidan inte hämtas. AI tolkar texten vid genereringstillfället.
       </p>
@@ -528,7 +528,7 @@
       ingList.dataset.action = 'inglist';
       ingList.dataset.id = r.receptid;
       ingList.dataset.namn = r.Namn;
-      ingList.title = 'Visa/ändra sparad ingredienslista för detta recept';
+      ingList.title = 'Visa/ändra ingredienslista – saknas sparad lista hämtas den med AI via receptlänken';
       tdActions.appendChild(ingList);
       // Om receptet ligger i måltidsplanen visas bara "Ta bort från måltidsplan"
       // (nedan) – "Ta bort" (radera receptet) döljs för att undvika misstag
@@ -899,22 +899,75 @@
   });
 
   // ---- Popup: Sparad ingredienslista per recept ----
+  // Saknar receptet sparad lista hämtas ingredienserna automatiskt med Mistral AI
+  // via receptets URL (se hamtaIngredienserMedAi nedan). Vid misslyckande skrivs
+  // felmeddelandet i textfältet (ingredienslistan) och Spara låses tills användaren
+  // själv redigerat texten – så att ett felmeddelande aldrig råkar sparas som lista.
+  const ING_HINT_DEFAULT = 'Texten sparas kopplad till receptet och används nästa gång du skapar inköpslista – då behöver receptsidan inte hämtas. AI tolkar texten vid genereringstillfället.';
   let ingReceptId = null;
+  let ingSaveLocked = false;
+
+  function setIngSaveLocked(locked) {
+    ingSaveLocked = locked;
+    $('#ing-save').disabled = locked;
+  }
 
   async function openIngModal(receptId, namn) {
     ingReceptId = receptId;
     $('#ing-modal-title').textContent = 'Ingredienslista: ' + namn;
     $('#ing-error').textContent = '';
     $('#ing-text').value = '';
+    $('#ing-hint').textContent = ING_HINT_DEFAULT;
+    setIngSaveLocked(false);
     $('#ing-modal').hidden = false;
     try {
       const data = await api('api/receptingredienser.php?recept_id=' + encodeURIComponent(receptId));
-      $('#ing-text').value = data.ingredienser || '';
-      $('#ing-delete').hidden = !data.finns;
+      if (data.finns) {
+        $('#ing-text').value = data.ingredienser || '';
+        $('#ing-delete').hidden = false;
+      } else {
+        $('#ing-delete').hidden = true;
+        await hamtaIngredienserMedAi(receptId);
+      }
     } catch (err) {
       $('#ing-error').textContent = err.message;
     }
     $('#ing-text').focus();
+  }
+
+  // Hämta ingredienser med Mistral AI via receptets länk. Visar hämtad lista i
+  // textfältet vid lyckad hämtning, annars felmeddelandet i textfältet.
+  async function hamtaIngredienserMedAi(receptId) {
+    $('#ing-text').value = 'Hämtar ingredienser med AI via receptlänken …';
+    $('#ing-hint').textContent = 'Hämtar receptsidan och låter AI tolka ingredienserna. Det kan ta upp till en halv minut.';
+    setIngSaveLocked(true);
+    try {
+      const data = await api('api/receptingredienser.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recept_id: receptId, hamta: true }),
+      });
+      $('#ing-text').value = data.ingredienser || '';
+      $('#ing-hint').textContent = data.kalla === 'sparad'
+        ? ING_HINT_DEFAULT
+        : 'AI hämtade listan via receptlänken – granska texten och klicka Spara för att spara den kopplad till receptet.';
+      setIngSaveLocked(false);
+    } catch (err) {
+      // Felmeddelandet skrivs i ingredienslistan (textfältet) som användaren bad om.
+      $('#ing-text').value = 'Kunde inte hämta ingredienser automatiskt:\n' + err.message +
+        '\n\nKlistra in ingredienserna manuellt här och klicka sedan Spara.';
+      $('#ing-error').textContent = err.message;
+      $('#ing-hint').textContent = 'Texten ovan är ett felmeddelande – redigera fältet för att låsa upp Spara.';
+      // Spara förblir låst tills användaren själv redigerar texten.
+      $('#ing-text').addEventListener('input', function unlock() {
+        $('#ing-text').removeEventListener('input', unlock);
+        if (ingSaveLocked) {
+          setIngSaveLocked(false);
+          $('#ing-error').textContent = '';
+          $('#ing-hint').textContent = ING_HINT_DEFAULT;
+        }
+      });
+    }
   }
 
   $('#ing-modal-close').addEventListener('click', () => { $('#ing-modal').hidden = true; });
@@ -923,6 +976,7 @@
   });
 
   $('#ing-save').addEventListener('click', async () => {
+    if (ingSaveLocked) return; // låst under AI-hämtning eller efter hämtningsfel
     $('#ing-error').textContent = '';
     const text = $('#ing-text').value.trim();
     if (text === '') {
