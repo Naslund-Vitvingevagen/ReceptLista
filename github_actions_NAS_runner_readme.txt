@@ -121,10 +121,28 @@ deployen. Två sätt att acceptera (använd båda vid behov):
 
 Grinden fallerar SÄKERT (fail closed): om GitHub API svarar 403/404
 (t.ex. för att secret scanning inte aktiverats) stoppas deployen med en
-förklarande text. Lösningen är antingen att aktivera funktionen i
-Settings, eller att lägga en fine-grained PAT som hemligheten GH_PAT
-(repo -> Settings -> Secrets and variables -> Actions) med läsrättighet
-på alerts – då används den i stället för GITHUB_TOKEN.
+förklarande text.
+
+VIKTIGT – GITHUB_TOKEN RÄCKER INTE FÖR ALLA API:er: endpoints för
+Dependabot-alerts och Secret scanning-alerts avvisar GITHUB_TOKEN med
+"Resource not accessible by integration" (403), även med security-events:
+read. Därför behöver du en fine-grained PAT som hemlighet:
+
+  1. GitHub -> din profil -> Settings -> Developer settings ->
+     Personal access tokens -> Fine-grained tokens -> Generate new token
+  2. Repository access: Only select repositories -> ReceptLista
+  3. Permissions -> Repository permissions, sätt dessa tre till Read:
+       - Dependabot alerts
+       - Secret scanning alerts
+       - Code scanning alerts
+     (Inga andra behörigheter. Contents behövs INTE – koden hämtas av
+     checkout-steget med GITHUB_TOKEN.)
+  4. Generate token, kopiera den (github_pat_...)
+  5. Repo -> Settings -> Secrets and variables -> Actions ->
+     New repository secret -> Name: GH_PAT -> klistra in token -> Save
+
+Grinden använder automatiskt GH_PAT när den finns, annars GITHUB_TOKEN.
+Utan GH_PAT stoppar grinden deployen med 403 tills token är på plats.
 
 ----------------------------------------------------------------------
 3. WORKFLOW-FILEN build-deploy.yml – JOBBEN
@@ -286,6 +304,13 @@ PUBLIKT repo måste du därför hålla tungan rätt i mun:
   CodeQL fallerar på Dependabots PR:ar Dependabots token är skrivskyddad.
                                      Workflow-filen hoppar nu över
                                      dependabot[bot]-PR:ar automatiskt.
+  security-gate: "composer.lock saknas" composer.lock ska ALLTID vara committad
+                                     (den genererades och committades 2026-12).
+                                     Utan den kan composer audit inte köras,
+                                     och grinden stoppar medvetet deployen.
+  security-gate: "HTTP 403 Resource not accessible by integration" GITHUB_TOKEN räcker inte för Dependabot-/
+                                     Secret scanning-API:erna. Skapa GH_PAT
+                                     enligt avsnitt 2 ovan.
   security-gate röd "HTTP 403"       Funktionen inte aktiverad i Settings
                                      (avsnitt 1) eller GITHUB_TOKEN räcker
                                      inte – sätt hemligheten GH_PAT

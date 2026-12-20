@@ -129,7 +129,10 @@ check_alerts "secret-scanning" \
 
 check_composer_audit() {
   if [[ ! -f composer.lock ]]; then
-    log "composer audit: composer.lock saknas – hoppar över."
+    # Fail closed: utan lock-fil kan composer audit inte köras, och en grind
+    # som tyst hoppar över en kontroll är värdelös. composer.lock ska alltid
+    # finnas committad i repot (generera med: composer update --no-install).
+    fail "composer audit: composer.lock saknas i repot – committa den (composer update --no-install) så att granskningen kan köras."
     return
   fi
   if ! command -v composer > /dev/null 2>&1; then
