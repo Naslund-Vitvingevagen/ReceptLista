@@ -170,6 +170,9 @@ stoppas även deployen.
     en annan region måste nya tokens skapas där.
   - Token kan återkallas när som helst: My account -> Access Tokens ->
     Revoke.
+  - Steg-för-steg-instruktion för byte vid utgång (täcker även runner-
+    PAT:en ACCESS_TOKEN och GH_PAT): se filen
+    byt_utgången_PAT_SonarCube_GHRunnerNAS.txt i repo-roten.
 
 
 ----------------------------------------------------------------------

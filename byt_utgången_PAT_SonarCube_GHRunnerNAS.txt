@@ -1,0 +1,149 @@
+BYT UTGÅNGNA TOKENS/PAT – SONARCUBE OCH NAS-RUNNER
+==================================================
+
+Denna fil listar de tokens/PAT:er som får CI/CD-kedjan att fungera, var de
+används och lagras, samt – viktigast – HUR DU BYTER DEM NÄR DE GÅR UT.
+Båda har utgångsdatum: när en token går ut slutar respektive del att
+fungera och deployen stoppas. Lägg kalenderpåminnelser!
+
+Översikt:
+  Token         Används av                              Lagras                          Utgång
+  ------------  --------------------------------------  ------------------------------  ---------------------
+  SONAR_TOKEN   SonarQube-scannen i build-jobbet        GitHub-hemlighet (repo secret)  Datum du valde (max 1 år)
+  ACCESS_TOKEN  Runner-containern på NAS:en             deploy-runner/.env PÅ NAS:EN    Datum du valde (max 1 år)
+
+Båda tokens visas BARA EN GÅNG när de skapas – klistra in dem direkt i
+respektive lagringsplats. Ha dem aldrig i git, chatt eller loggar.
+
+
+----------------------------------------------------------------------
+1. SONAR_TOKEN (SonarQube Cloud)
+----------------------------------------------------------------------
+
+VAD DEN ANVÄNDS TILL:
+  Build-jobbet i .github/workflows/build-deploy.yml kör steget
+  "SonarQube Cloud-analys" som skickar kodanalysen till sonarcloud.io.
+  Token:en autentiserar det anropet.
+
+VAR DEN LAGRAS:
+  GitHub → repo → Settings → Secrets and variables → Actions → SONAR_TOKEN.
+
+VAR DEN SKAPAS:
+  sonarcloud.io → logga in → din avatar uppe till höger → My account →
+  Access Tokens → fliken Personal Tokens → Generate Tokens.
+
+UTGÅNG:
+  Du väljer utgångsdatum vid skapandet (7/30/60/90 dagar eller Custom,
+  max 1 år). Token UTAN utgångsdatum raderas automatiskt efter 60 dagars
+  inaktivitet. Token:en hör till organisationens region.
+
+SYMTOM NÄR DEN GÅTT UT:
+  Build-jobbet blir rött i steget "SonarQube Cloud-analys" → säkerhets-
+  grinden och deployen körs aldrig. I Actions-loggen syns autentiserings-
+  fel mot sonarcloud.io.
+
+SÅ BYTER DU NÄR DEN GÅTT UT (eller håller på att gå ut):
+  1. sonarcloud.io → My account → Access Tokens → Generate Tokens:
+     - Name: t.ex. github-actions-receptlista-2027
+     - Expiration: Custom, välj nytt datum (max 1 år)
+     - Generate Token → KOPIERA DIREKT (visas bara en gång)
+  2. GitHub → repo → Settings → Secrets and variables → Actions →
+     klicka på SONAR_TOKEN → Update secret → klistra in det nya värdet
+     → Update secret.
+  3. Verifiera: GitHub → Actions → öppna senaste körningen → "Re-run jobs"
+     (eller pusha en liten ändring). Build ska bli grön igen.
+  4. Lägg en NY kalenderpåminnelse för det nya utgångsdatumet.
+  5. Valfritt: återkalla den gamla token:en – sonarcloud.io → My account →
+     Access Tokens → Revoke på den gamla.
+
+
+----------------------------------------------------------------------
+2. ACCESS_TOKEN (runner-PAT på NAS:en)
+----------------------------------------------------------------------
+
+VAD DEN ANVÄNDS TILL:
+  Runner-containern på NAS:en (deploy-runner/) hämtar en FÄRSK
+  registreringstoken från GitHub:s API varje gång runnern startar och
+  registrerar om sig (EPHEMERAL=true – omregistrering efter varje jobb).
+  Det är denna PAT som autentiserar de anropen. Det är en fine-grained
+  GitHub PAT med ENDAST behörigheten "Administration: Read and write"
+  på repot ReceptLista.
+
+VAR DEN LAGRAS:
+  I filen /volume1/docker/receptlista-runner/.env PÅ NAS:EN, på raden
+  ACCESS_TOKEN=github_pat_...  Filen ligger aldrig i git (git-ignorerad).
+
+VAR DEN SKAPAS:
+  GitHub → din profil → Settings → Developer settings → Personal access
+  tokens → Fine-grained tokens → Generate new token:
+  - Resource owner: VÄLJ ORGANISATIONEN Naslund-Vitwingevagen
+    (inte andrnas – annars syns inte repot i listan!)
+  - Repository access: Only select repositories → ReceptLista
+  - Permissions → Repository permissions → Administration:
+    "Access: Read and write". ALLT ANNAT lämnas på "No access".
+  - Expiration: välj datum (max 1 år).
+
+SYMTOM NÄR DEN GÅTT UT:
+  Runnern syns som Offline i GitHub → repo → Settings → Actions →
+  Runners, och deploy-jobb fastnar i kön utan att starta. I containerns
+  logg (Container Manager → Container → receptlista-runner → Log) syns
+  fel (401) vid hämtning av registreringstoken.
+
+SÅ BYTER DU NÄR DEN GÅTT UT (eller håller på att gå ut):
+  1. Skapa en ny fine-grained PAT enligt instruktionen ovan (samma
+     behörigheter). Kopiera token:en direkt – den börjar på github_pat_...
+     och visas bara en gång.
+  2. Uppdatera .env på NAS:en – välj EN metod:
+     A. Via SSH från din Mac:
+          ssh admin@<NAS-IP>
+          sudo nano /volume1/docker/receptlista-runner/.env
+        Ändra raden ACCESS_TOKEN=... till den nya token:en.
+        Spara i nano: Ctrl+O, Enter, sedan Ctrl+X. Skriv exit.
+     B. Via DSM File Station: öppna mappen docker/receptlista-runner →
+        högerklick på .env → Öppna med → Text Editor → ändra raden →
+        Arkiv → Spara.
+  3. Starta om containern så den läser den nya .env:
+        Container Manager → Project → receptlista-runner → Action →
+        Stop → vänta → Action → Start.
+     (Eller via SSH: cd /volume1/docker/receptlista-runner &&
+      sudo docker compose up -d)
+  4. Verifiera:
+     - Container Manager → Container → receptlista-runner: status Running.
+     - GitHub → repo → Settings → Actions → Runners: "nas-receptlista"
+       ska dyka upp som Idle (grön) inom någon minut.
+     - GitHub → Actions: ett väntande deploy-jobb startar automatiskt.
+  5. Lägg en NY kalenderpåminnelse för det nya utgångsdatumet.
+  6. Valfritt: återkalla den gamla PAT:en – GitHub → Settings →
+     Developer settings → Personal access tokens → Fine-grained tokens →
+     välj den gamla → Delete/Revoke.
+
+
+----------------------------------------------------------------------
+3. PÅMINNELSER OCH GODA VANOR
+----------------------------------------------------------------------
+
+  - Lägg kalenderpåminnelse 2–4 veckor FÖRE varje utgångsdatum, för
+    båda tokens. När du byter: lägg en ny påminnelse direkt.
+  - Efter varje byte: pusha en ändring till main (eller Re-run jobs) och
+    kontrollera att build → security-gate → deploy blir gröna.
+  - Tokens visas bara en gång vid skapandet. Förlorar du en token måste
+    du skapa en ny – det går inte att "visa igen".
+  - Förnya gärna i god tid innan utgång – då slipper du att deploy
+    stoppas mitt i ett arbete.
+
+
+----------------------------------------------------------------------
+4. ÖVRIG TOKEN SOM OCKSÅ KAN GÅ UT: GH_PAT
+----------------------------------------------------------------------
+
+Säkerhetsgrinden använder dessutom en TREDJE fine-grained PAT –
+hemligheten GH_PAT på GitHub (repo → Settings → Secrets and variables →
+Actions) – för att läsa Dependabot-, Code scanning- och Secret scanning-
+alerts. Den behöver LÄSRÄTTIGHET på dessa tre alert-typer (Resource
+owner = organisationen, precis som runner-PAT:en).
+
+Symtom vid utgången GH_PAT: security-gate-jobbet fallerar med HTTP 403
+och deployen stoppas. Förnyelse: skapa ny PAT med samma läsrättigheter
+och uppdatera hemligheten GH_PAT – samma princip som SONAR_TOKEN ovan.
+Fullständig dokumentation finns i github_actions_NAS_runner_readme.txt,
+avsnitt 2.
