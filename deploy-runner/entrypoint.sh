@@ -26,9 +26,11 @@
 #   RUNNER_NAME    runnerns namn i GitHub UI       (default nas-receptlista)
 #   RUNNER_LABELS  labels, komma-separerat         (default nas)
 #   EPHEMERAL      true/false                      (default true)
-#   HTTP_UID       uid för "http" på NAS:en        (default 1026) – även den
-#   HTTP_GID       gid för "http" på NAS:en        (default 1026) – användare
-#                  som runnern och jobben kör som. Måste matcha "id http".
+#   HTTP_UID       uid för "http" på NAS:en        (default 1026 – sätts i
+#                  deploy-runner/.env; din NAS: 1023) – även den
+#   HTTP_GID       gid för "http" på NAS:en        (default 1026 – se ovan) –
+#                  användare som runnern och jobben kör som. Måste matcha
+#                  "id http".
 set -euo pipefail
 
 : "${REPO_URL:?REPO_URL måste sättas i deploy-runner/.env (t.ex. https://github.com/ägare/ReceptLista)}"

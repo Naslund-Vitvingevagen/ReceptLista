@@ -5,6 +5,7 @@ name: "CodeQL – kodanalys"
 #
 # VIKTIGT: CodeQL stödjer INTE PHP. Den analyserar alltså bara JavaScript-
 # delen (frontend-koden i public/). PHP-sidan täcks i stället av:
+#   - SonarQube Cloud       (PHP-analys i build-jobbet – se sonarqube_readme.txt)
 #   - composer audit        (kända sårbarheter i beroenden, körs i security-gate)
 #   - scripts/check-no-raw-sql.sh (CI-spärr mot rå SQL, körs i build-jobbet)
 #   - manuell granskning via pull requests

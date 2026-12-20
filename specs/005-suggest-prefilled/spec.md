@@ -1,5 +1,11 @@
 # Feature: AI-förslag vid inlänkning av recept-URL
 
+> **Status (2026-12-20):** Implementerad – public/api/suggest.php finns och
+> formuläret i public/index.html förifylls via suggestFromUrl(). En punkt i
+> acceptanskriterierna är **ej uppfylld än**: testerna som listas nedan
+> (mockad Mistral, privat-IP-block, saknad API-nyckel, ogiltiga tag_id:n)
+> är inte skrivna – tests/ innehåller bara DbTest.php.
+
 ## Avsikt
 När användaren klistrar in en URL i "Lägg till recept" ska appen automatiskt
 föreslå **namn på receptet** och **vilka taggar som gäller**, hämtade via

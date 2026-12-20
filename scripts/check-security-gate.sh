@@ -5,7 +5,7 @@
 # jobbet "security-gate" som måste vara grönt innan deploy-jobbet får starta.
 #
 #   1. Dependabot-alerts        (öppna, dvs ej åtgärdade/avfärdade)
-#   2. Code scanning-alerts     (CodeQL, öppna)
+#   2. Code scanning-alerts     (CodeQL + SonarQube Cloud, öppna)
 #   3. Secret scanning-alerts  (öppna)
 #   4. composer audit           (kända sårbarheter i composer.lock)
 #

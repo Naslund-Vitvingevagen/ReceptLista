@@ -12,8 +12,9 @@
 # Miljövariabler (valfria, rimliga standardvärden finns):
 #   CODE_DIR   kodmappen utanför webroten   (default /volume1/webapps/receptdb)
 #   WEB_DIR    webroten                     (default /volume1/web/ReceptDB)
-#   HTTP_UID   uid för användaren "http" på NAS:en  (default 1026, kolla: id http)
-#   HTTP_GID   gid för användaren "http" på NAS:en  (default 1026)
+#   HTTP_UID   uid för användaren "http" på NAS:en  (default 1026 – sätts via
+#              deploy-runner/.env; din NAS: 1023, kolla: id http)
+#   HTTP_GID   gid för användaren "http" på NAS:en  (default 1026 – se ovan)
 set -euo pipefail
 
 ARTIFACT_DIR="${1:-artifact}"

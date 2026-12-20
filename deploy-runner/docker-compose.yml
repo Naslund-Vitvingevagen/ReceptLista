@@ -20,7 +20,7 @@ services:
     # Ingen "user:"-rad: entrypoint.sh startar som root ENDAST för setup
     # (fas 1: skapa användare med NAS:ens http-uid, ladda ner runner) och
     # droppar sedan privilegierna med gosu. Runner + all jobbkod kör som
-    # HTTP_UID (standard 1026 = http på NAS:en) – aldrig som root.
+    # HTTP_UID (fallback 1026 – sätts i .env efter "id http"; din NAS: 1023) – aldrig som root.
     # no-new-privileges förhindrar setuid-escalation inne i containern.
     security_opt:
       - no-new-privileges:true

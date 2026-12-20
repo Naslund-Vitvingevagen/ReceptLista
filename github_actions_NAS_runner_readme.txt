@@ -215,8 +215,10 @@ Körs av runnern på NAS:en. Packar upp artefakten och rsync:ar:
   - allt utom public/  -> /volume1/webapps/receptdb  (kod utanför webroten)
   - endast public/     -> /volume1/web/ReceptDB      (webroten)
 
-Sedan composer install --no-dev och chown till http:http (uid/gid 1026,
-ändra via HTTP_UID/HTTP_GID om din NAS har andra – kolla med "id http").
+Sedan composer install --no-dev. Rättigheter: runnern kör som http-användaren
+(samma uid som "id http" visar – på DIN NAS 1023, sätts via HTTP_UID/HTTP_GID
+i deploy-runner/.env), så filerna den skriver ägs direkt av http och chown
+behövs inte. Skriptet chown:ar bara om det mot förmodan kör som root.
 
 SKYDD SOM ÄR INBYGGDA:
   - .env exkluderas alltid (skrivs aldrig över, raderas aldrig av --delete)
@@ -262,8 +264,8 @@ installerad innan du sätter upp automatisk deploy.
        RUNNER_NAME=nas-receptlista
        RUNNER_LABELS=nas
        EPHEMERAL=true
-       HTTP_UID=1026        # kolla med: ssh admin@NAS "id http"
-       HTTP_GID=1026
+       HTTP_UID=1023        # kolla med: ssh admin@NAS "id http" (din NAS: 1023)
+       HTTP_GID=1023        # kontrollera att gid stämmer med utskriften
      .env får ALDRIG committas – den är git-ignorerad.
 
   5. Starta i Container Manager:

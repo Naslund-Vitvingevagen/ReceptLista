@@ -12,8 +12,9 @@
 #   Containern startar som root ENDAST för setup i entrypoint.sh (fas 1:
 #   skapa användare med NAS:ens http-uid, ladda ner runner, chown:a
 #   arbetskataloger). Därefter droppar entrypoint privilegierna med gosu
-#   och runner + ALL jobbkod kör som uid HTTP_UID (standard 1026 = http
-#   på NAS:en) – aldrig som root. Därför behövs inte längre
+#   och runner + ALL jobbkod kör som uid HTTP_UID (fallback 1026 – sätts i
+#   deploy-runner/.env efter "id http"; din NAS: 1023) – aldrig som root.
+#   Därför behövs inte längre
 #   RUNNER_ALLOW_RUNASROOT (som root-versionen krävde).
 FROM ubuntu:24.04
 

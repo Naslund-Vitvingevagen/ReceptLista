@@ -14,8 +14,9 @@ fortsatt med Docker (docker compose up -d) – denna manual gäller bara NAS:en.
     src/  bootstrap.php  composer.json  vendor/  .env
 
 /volume1/web/ReceptDB/              webroten – BARA innehållet i public/
-    index.html
-    api/  (recipes.php, tags.php, suggest.php)
+    index.html  mobil.html
+    api/  (recipes.php, tags.php, suggest.php, mealplan.php,
+           shoppinglist.php, receptingredienser.php)
 
 Appen nås sedan via:  http://<NAS-IP>/ReceptDB/
 
@@ -44,7 +45,8 @@ Från din dator (i projektmappen ReceptLista), exkludera .git, vendor/ och .env:
       admin@<NAS-IP>:/volume1/webapps/receptdb/
 
   # Endast innehållet i public/ till webroten:
-  scp -r public/index.html public/api admin@<NAS-IP>:/volume1/web/ReceptDB/
+  scp -r public/index.html public/mobil.html public/api \
+      admin@<NAS-IP>:/volume1/web/ReceptDB/
 
 (Eller ladda upp samma mappar via File Station i DSM.)
 
@@ -130,9 +132,12 @@ Fyll i:
   DB_PASSWORD=<lösenordet du satte i create_users.sql>
   MISTRAL_API_KEY=<din nyckel från https://console.mistral.ai/>
 
-MISTRAL_API_KEY behövs för AI-förslag vid URL-inmatning. utan den svarar
+MISTRAL_API_KEY behövs för appens AI-funktioner: namn-/taggförslag vid
+URL-inmatning (/api/suggest.php) och AI-hämtning av ingredienslistor via
+receptlänken (shoppinglist.php/receptingredienser.php). Utan nyckeln svarar
 /api/suggest.php med 502 "MISTRAL_API_KEY saknas i .env" och formuläret visar
-"Kunde inte hämta förslag".
+"Kunde inte hämta förslag"; ingredienshämtningen visar i stället ett
+felmeddelande i ingredienslistan.
 
 ----------------------------------------------------------------------
 7. DATABASEN (phpMyAdmin: http://<NAS-IP>/phpMyAdmin)
@@ -162,7 +167,7 @@ MISTRAL_API_KEY behövs för AI-förslag vid URL-inmatning. utan den svarar
 ----------------------------------------------------------------------
 
 Ladda bara upp de filer som ändrats:
-  public/index.html, public/api/*  -> /volume1/web/ReceptDB/
+  public/index.html, public/mobil.html, public/api/*  -> /volume1/web/ReceptDB/
   src/, bootstrap.php osv.         -> /volume1/webapps/receptdb/
 Kör "composer install" igen bara om composer.json ändrats.
 Ändra aldrig något i databasen ReceptDB direkt annat än via appen.
