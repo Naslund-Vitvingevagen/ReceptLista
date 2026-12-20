@@ -17,6 +17,26 @@ final class ReceptIngredienser
     private static array $sparadCache = [];
 
     /**
+     * SSRF-skydd: är URL:en http/https OCH pekar den på en publik IP-adress?
+     * Privata/reserverade adresser (10/8, 172.16/12, 192.168/16, 127/8,
+     * 169.254/16 m.fl.) blockeras. Används före VARJE hämtning – inklusive
+     * varje redirect-hopp i fetchPageText – så att en publik URL inte kan
+     * redirecta till t.ex. en admin-panel på det privata nätet.
+     * Fail closed: kan värdnamnet inte lösas till en publik adress
+     * returneras false.
+     */
+    public static function isAllowedUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+        if (!$parts || !in_array($parts['scheme'] ?? '', ['http', 'https'], true) || empty($parts['host'])) {
+            return false;
+        }
+        $host = $parts['host'];
+        $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname($host);
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    /**
      * Hämtar en webbsida och extraherar titel + brödtext (max ~4000 tecken).
      * Samma SSRF-skydd och gränser som i suggest.php.
      *
@@ -36,29 +56,51 @@ final class ReceptIngredienser
         if (!function_exists('curl_init')) {
             return ['text' => '', 'error' => 'curl saknas på servern', 'orsak' => 'curl'];
         }
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            // Följ redirects (receptsajter redirectar ofta), men bara över
-            // http/https – aldrig file:, gopher: etc. (SSRF-skydd)
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 3,
-            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            // Standard 10 s (var 5 s – många receptsajter hann inte svara inom
-            // den gamla gränsen). Connect-timeout skalas med vid längre timeout.
-            CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_CONNECTTIMEOUT => $timeout > 10 ? 10 : 6,
-            // Hämta bara första ~100 KB (MAXFILESIZE skulle avbryta stora sidor
-            // helt och ge tom kropp – Range ger ett partiellt men användbart svar)
-            CURLOPT_RANGE => '0-102400',
-            CURLOPT_USERAGENT => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-            CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
-            CURLOPT_SSL_VERIFYPEER => true,
-        ]);
-        $html = curl_exec($ch);
-        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
-        curl_close($ch);
+        // Redirects följs MANUELLT (max 3 hopp) i stället för med
+        // CURLOPT_FOLLOWLOCATION – då valideras VARJE hopp med isAllowedUrl()
+        // innan det hämtas. Med automatisk redirect-följning kunde en publik
+        // URL redirecta till en privat adress (SSRF via redirect,
+        // phpsecurity:S5144).
+        $currentUrl = $url;
+        $html = null;
+        $status = 0;
+        $curlError = '';
+        for ($hop = 0; $hop <= 3; $hop++) {
+            if (!self::isAllowedUrl($currentUrl)) {
+                return ['text' => '', 'error' => 'adressen är blockerad (privat nätverk)', 'orsak' => 'blockerad'];
+            }
+            $ch = curl_init($currentUrl);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                // Ingen FOLLOWLOCATION här – redirects hanteras i loopen ovan.
+                // Standard 10 s (var 5 s – många receptsajter hann inte svara inom
+                // den gamla gränsen). Connect-timeout skalas med vid längre timeout.
+                CURLOPT_TIMEOUT => $timeout,
+                CURLOPT_CONNECTTIMEOUT => $timeout > 10 ? 10 : 6,
+                // Hämta bara första ~100 KB (MAXFILESIZE skulle avbryta stora sidor
+                // helt och ge tom kropp – Range ger ett partiellt men användbart svar)
+                CURLOPT_RANGE => '0-102400',
+                CURLOPT_USERAGENT => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
+                CURLOPT_SSL_VERIFYPEER => true,
+            ]);
+            $html = curl_exec($ch);
+            $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            $redirectUrl = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+            curl_close($ch);
+            if (in_array($status, [301, 302, 303, 307, 308], true) && is_string($redirectUrl) && $redirectUrl !== '') {
+                // Relativ redirect (t.ex. "/sokvag") – gör om till absolut URL.
+                if (str_starts_with($redirectUrl, '/')) {
+                    $p = parse_url($currentUrl);
+                    $redirectUrl = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '')
+                        . (isset($p['port']) ? ':' . $p['port'] : '') . $redirectUrl;
+                }
+                $currentUrl = $redirectUrl;
+                continue;
+            }
+            break;
+        }
         if (!is_string($html) || $html === '') {
             // cURL misslyckades (t.ex. timeout) – översätt till läsbar orsak
             $isTimeout = $curlError !== '' && str_contains($curlError, 'timed out');
@@ -203,11 +245,9 @@ final class ReceptIngredienser
         if ($sparad !== null) {
             $part .= "\nIngredienser (användarens sparade lista):\n" . $sparad;
         } elseif (preg_match('#^https?://#i', $url) === 1) {
-            $parts = parse_url($url);
-            $host = $parts['host'] ?? '';
-            $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname($host);
-            // Samma SSRF-skydd som suggest.php: blockera privata/reserverade adresser
-            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            // Samma SSRF-skydd som suggest.php: blockera privata/reserverade
+            // adresser. fetchPageText validerar dessutom varje redirect-hopp.
+            if (self::isAllowedUrl($url)) {
                 $page = self::fetchPageText($url, $timeout);
                 $pageError = $page['error'];
                 $pageOrsak = $page['orsak'];

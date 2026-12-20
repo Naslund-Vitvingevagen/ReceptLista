@@ -7,11 +7,17 @@ RUN apt-get update \
     && docker-php-ext-install pdo_mysql \
     && rm -rf /var/lib/apt/lists/*
 
-# Composer
-RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+# Composer – från den officiella Composer-imagen i stället för
+# "curl ... | php" (nedladdad kod som körs utan verifiering, docker:S8482).
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /app
-COPY . /app
+# Kopiera uttryckligen det som behövs vid bygget i stället för "COPY . /app"
+# (rekursiv kopiering av hela build context, docker:S6470). Resten av koden
+# kommer från bind-mounten .:/app i docker-compose.yml vid körning.
+COPY composer.json composer.lock ./
+COPY src ./src
+COPY tests ./tests
 RUN composer install --no-interaction
 
 # Web Station motsvaras lokalt av PHP:s inbyggda server mot public/

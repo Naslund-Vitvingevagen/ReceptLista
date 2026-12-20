@@ -10,6 +10,8 @@ name: "CodeQL – kodanalys"
 #   - manuell granskning via pull requests
 #
 # Resultat syns under repo:t -> Security -> Code scanning.
+# Actions är pinnade till commit-SHA (samma princip som build-deploy.yml);
+# Dependabot uppdaterar dem via PR:ar.
 #
 # KONFLIKT ATT KÄNNA TILL: GitHub tillåter INTE både "Default setup" (GitHubs
 # automatiska CodeQL-konfiguration) och denna workflow ("advanced setup")
@@ -50,16 +52,16 @@ jobs:
         language: [ 'javascript-typescript' ]
     steps:
       - name: Checka ut koden
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Initiera CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           languages: ${{ matrix.language }}
           # Frågor som kör: security-extended ger fler regler än default
           queries: security-extended
 
       - name: Analysera
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           category: "/language:${{ matrix.language }}"

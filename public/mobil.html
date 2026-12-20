@@ -94,7 +94,11 @@
   function getClientId() {
     const m = document.cookie.match(/(?:^|;\s*)rl_client=([^;]+)/);
     if (m) return decodeURIComponent(m[1]);
-    const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+    // crypto.getRandomValues fungerar även på http (t.ex. http://NAS-IP) där
+    // randomUUID kan saknas – och är till skillnad från Math.random() en
+    // kryptografiskt säker slumpgenerator (javascript:S2245).
+    const id = (crypto.randomUUID ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
     document.cookie = 'rl_client=' + encodeURIComponent(id) + '; max-age=31536000; path=/; SameSite=Lax';
     return id;
   }

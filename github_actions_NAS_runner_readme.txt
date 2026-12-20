@@ -112,6 +112,17 @@ SONARQUBE CLOUD – PHP- OCH JS-ANALYS (tillagt 2026-12):
   förnya token + uppdatera hemligheten i god tid. Token utan
   utgångsdatum raderas efter 60 dagars inaktivitet.
 
+  SonarQube öppnar också code scanning-alerts direkt i GitHub (repo ->
+  Security -> Code scanning) för fynd i koden. De fångas upp av
+  säkerhetsgrinden precis som CodeQL:s alerts. Första scannen (2026-12)
+  gav 13 alerts: elva åtgärdades i koden (bl.a. SSRF-skydd som validerar
+  varje redirect-hopp i ReceptIngredienser.php/suggest.php, HTTPS-spärr
+  på curl i entrypoint.sh, actions pinnade till commit-SHA, kryptografisk
+  slumpgenerator i mobil.html, explicit COPY i root-Dockerfilen) och två
+  accepterades i .github/accepted-vulnerabilities.json (#2 dynamisk SQL
+  som byggs av whitelistade delar – falskt positivt, #13 root i
+  Dockerfile – medvetet designval; se posternas reason-fält).
+
 ----------------------------------------------------------------------
 2. SÄKERHETSGRINDEN – SÅ FUNGERAR "ACCEPTERAT"
 ----------------------------------------------------------------------

@@ -12,6 +12,7 @@ if (!file_exists($appRoot . '/bootstrap.php')) {
 require $appRoot . '/bootstrap.php';
 
 use App\Db;
+use App\ReceptIngredienser;
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -89,21 +90,42 @@ function fetchPageText(string $url): string
     if (!function_exists('curl_init')) {
         return '';
     }
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_MAXREDIRS => 3,
-        CURLOPT_TIMEOUT => 5,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_MAXFILESIZE => 100 * 1024, // max 100 KB
-        CURLOPT_USERAGENT => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
-        CURLOPT_SSL_VERIFYPEER => true,
-    ]);
-    $html = curl_exec($ch);
-    $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    // Redirects följs manuellt (max 3 hopp) och varje hopp valideras med
+    // ReceptIngredienser::isAllowedUrl() – annars kunde en publik URL
+    // redirecta till en privat adress (SSRF via redirect, phpsecurity:S5144).
+    $currentUrl = $url;
+    $html = null;
+    $status = 0;
+    for ($hop = 0; $hop <= 3; $hop++) {
+        if (!ReceptIngredienser::isAllowedUrl($currentUrl)) {
+            return '';
+        }
+        $ch = curl_init($currentUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_MAXFILESIZE => 100 * 1024, // max 100 KB
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+        $html = curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $redirectUrl = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+        curl_close($ch);
+        if (in_array($status, [301, 302, 303, 307, 308], true) && is_string($redirectUrl) && $redirectUrl !== '') {
+            // Relativ redirect (t.ex. "/sokvag") – gör om till absolut URL.
+            if (str_starts_with($redirectUrl, '/')) {
+                $p = parse_url($currentUrl);
+                $redirectUrl = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '')
+                    . (isset($p['port']) ? ':' . $p['port'] : '') . $redirectUrl;
+            }
+            $currentUrl = $redirectUrl;
+            continue;
+        }
+        break;
+    }
     // Vid HTTP-fel (t.ex. 403 bot-skydd) eller tomt svar: behandla som misslyckad hämtning
     if (!is_string($html) || $html === '' || $status >= 400) {
         return '';

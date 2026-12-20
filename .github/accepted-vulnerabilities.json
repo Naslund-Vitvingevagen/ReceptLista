@@ -26,5 +26,20 @@
     "Ta bort poster när sårbarheten åtgärdats – gamla poster gör ingen skada men",
     "städning håller filen läsbar."
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "type": "code-scanning",
+      "number": 2,
+      "reason": "phpsecurity:S3649 (SQL injection) – falskt positivt, manuellt verifierat 2026-12-20. Den dynamiska SQL:en i public/api/recipes.php (sortering/ORDER BY) och public/api/shoppinglist.php (UPDATE ... SET) byggs uteslutande av whitelistade eller hårdkodade delar: kolumnnamn, ASC/DESC och jämförelseoperatorer väljs från fasta listor, aldrig rå användarinput. All användardata bindas via platshållare (?). Sonars statiska analys kan inte följa whitelist-logiken.",
+      "accepted_by": "andreas",
+      "date": "2026-12-20"
+    },
+    {
+      "type": "code-scanning",
+      "number": 13,
+      "reason": "docker:S6471 (container som root) – medvetet designval. deploy-runner/Dockerfile: containern startar som root ENDAST för setup (skapa användare med NAS:ens http-uid, ladda ner runner); entrypoint.sh droppar privilegierna med gosu innan runner och all jobbkod startar, och compose sätter no-new-privileges:true. Root-Dockerfilen i repo-roten används endast för lokal dev-miljö på utvecklingsdatorn (docker-compose.yml), aldrig på NAS:en eller i CI.",
+      "accepted_by": "andreas",
+      "date": "2026-12-20"
+    }
+  ]
 }

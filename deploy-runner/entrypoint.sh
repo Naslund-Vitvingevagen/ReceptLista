@@ -78,12 +78,12 @@ if [[ "${1:-}" != "--as-user" ]]; then
     # token först (högre rate limit); om token:en avvisas faller vi
     # tillbaka på oanonymt anrop. pipefail gör att curl:s fel kod
     # propagerar genom pipen till jq.
-    RUNNER_VERSION=$(curl -fsSL \
+    RUNNER_VERSION=$(curl -fsSL --proto '=https' --proto-redir '=https' \
       -H "Authorization: Bearer ${ACCESS_TOKEN}" \
       -H "Accept: application/vnd.github+json" \
       "https://api.github.com/repos/actions/runner/releases/latest" \
       | jq -r '.tag_name | ltrimstr("v")') || \
-    RUNNER_VERSION=$(curl -fsSL \
+    RUNNER_VERSION=$(curl -fsSL --proto '=https' --proto-redir '=https' \
       -H "Accept: application/vnd.github+json" \
       "https://api.github.com/repos/actions/runner/releases/latest" \
       | jq -r '.tag_name | ltrimstr("v")')
@@ -93,7 +93,7 @@ if [[ "${1:-}" != "--as-user" ]]; then
     }
 
     echo "[runner] Version ${RUNNER_VERSION} för linux-${RUNNER_ARCH}"
-    curl -fsSL -o /tmp/runner.tar.gz \
+    curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/runner.tar.gz \
       "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-${RUNNER_ARCH}-${RUNNER_VERSION}.tar.gz"
     tar xzf /tmp/runner.tar.gz -C /runner
     rm -f /tmp/runner.tar.gz
@@ -123,7 +123,7 @@ while true; do
   # Färsk registreringstoken (gäller 1 timme, därför hämtas ny varje varv).
   # || true: om curl misslyckas (t.ex. 401 vid ogiltig token) ska vi inte
   # dö av set -e innan den tydliga feltexten nedan hinner skrivas ut.
-  REG_TOKEN=$(curl -fsSL -X POST \
+  REG_TOKEN=$(curl -fsSL --proto '=https' --proto-redir '=https' -X POST \
     -H "Authorization: Bearer ${ACCESS_TOKEN}" \
     -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" \

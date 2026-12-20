@@ -18,6 +18,10 @@ name: Bygg, säkerhetsgranska och deploya till NAS
 #     på din NAS. Deploy-jobbet har dessutom en extra if-spärr nedan.
 #   - Skydda main med branch protection (kräv pull request + status checks),
 #     se github_actions_NAS_runner_readme.txt.
+#   - Alla externa actions är pinnade till commit-SHA (inte bara versions-tagg)
+#     så att en komprometterad tagg inte kan ändra vad som körs
+#     (githubactions:S7637). Dependabot (github-actions, veckovis) öppnar
+#     PR:ar som uppdaterar SHA:erna – versionsnumret står i kommentaren.
 
 on:
   push:
@@ -52,13 +56,13 @@ jobs:
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # Full historik (inte shallow clone) – SonarQube Cloud rekommenderar
           # det för mer träffsäker analys (blame-information m.m.).
           fetch-depth: 0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.3'
           extensions: pdo_mysql, curl, mbstring
@@ -105,7 +109,7 @@ jobs:
         # OBS: steget stoppar INTE deployen vid kvalitetsgate-utslag –
         # resultatet granskas på sonarcloud.io i stället (medvetet val
         # i början, jfr security-gate som är den spärr som stoppar).
-        uses: SonarSource/sonarqube-scan-action@v9
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -118,7 +122,7 @@ jobs:
             --exclude='./deploy-runner' \
             .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: receptlista
           path: artifact/receptlista.tar.gz
@@ -134,9 +138,9 @@ jobs:
       # Krävs för att läsa Dependabot-, Code scanning- och Secret scanning-alerts
       security-events: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.3'
           tools: composer
@@ -161,9 +165,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: receptlista
           path: artifact
