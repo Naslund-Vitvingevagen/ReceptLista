@@ -1,0 +1,141 @@
+name: Bygg, säkerhetsgranska och deploya till NAS
+
+# FLÖDET (en push till main):
+#   build          – composer, SQL-spärr, phpunit mot testdatabas, paketera
+#        │
+#        ▼
+#   security-gate  – stoppar ALLT om det finns oaccepterade sårbarheter
+#        │          (Dependabot, CodeQL, secret scanning, composer audit)
+#        ▼
+#   deploy         – körs på din NAS-runner och installerar på NAS:en
+#
+# Deploy körs BARA efter grön build OCH grön security-gate.
+#
+# SÄKERHET (viktigt eftersom repot är PUBLIKKT och runnern står på din NAS):
+#   - Triggas bara av push till main + manuell körning. ALDRIG pull_request –
+#     annars kunde någon utifrån skicka in en workflow-ändring som kör kod
+#     på din NAS. Deploy-jobbet har dessutom en extra if-spärr nedan.
+#   - Skydda main med branch protection (kräv pull request + status checks),
+#     se github_actions_NAS_runner_readme.txt.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Minimala rättigheter för GITHUB_TOKEN. security-gate-jobbet begär själv
+# security-events: read (se nedan).
+permissions:
+  contents: read
+
+concurrency:
+  # Ser till att två deployer aldrig kör samtidigt mot NAS:en
+  group: nas-deploy
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------- build ---
+  build:
+    name: Bygg och testa
+    runs-on: ubuntu-latest
+    services:
+      # Testdatabas – ALDRIG produktionsdatabasen ReceptDB (se AGENTS.md)
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: testroot
+          MYSQL_DATABASE: ReceptDB_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, curl, mbstring
+          tools: composer
+
+      - name: Composer install
+        run: composer install --no-interaction
+
+      - name: CI-spärr mot rå SQL
+        run: bash scripts/check-no-raw-sql.sh
+
+      - name: Ladda testdatabas-schema
+        run: |
+          sudo apt-get update && sudo apt-get install -y mariadb-client
+          mysql -h 127.0.0.1 -u root -ptestroot < database_init/init.test_database.sql
+
+      - name: Kör tester mot ReceptDB_test
+        env:
+          DB_HOST: 127.0.0.1
+          DB_NAME: ReceptDB_test
+          DB_USER: root
+          DB_PASSWORD: testroot
+        run: vendor/bin/phpunit
+
+      - name: Paketera artefakt
+        run: |
+          mkdir -p artifact
+          tar czf artifact/receptlista.tar.gz \
+            --exclude='./.git' --exclude='./.env' --exclude='./vendor' \
+            --exclude='./.phpunit.cache' --exclude='./.DS_Store' \
+            --exclude='./deploy-runner' \
+            .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receptlista
+          path: artifact/receptlista.tar.gz
+          retention-days: 7
+
+  # --------------------------------------------------------- security-gate ---
+  security-gate:
+    name: Säkerhetsgrind (stoppar deploy vid oaccepterade sårbarheter)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Krävs för att läsa Dependabot-, Code scanning- och Secret scanning-alerts
+      security-events: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+
+      - name: Kör säkerhetsgrinden
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # VALFRITT: om GITHUB_TOKEN får 403 från alert-API:et, lägg en
+          # fine-grained PAT som hemligheten GH_PAT (läsrättighet på alerts)
+          # och den används i stället:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: bash scripts/check-security-gate.sh
+
+  # ---------------------------------------------------------------- deploy ---
+  deploy:
+    name: Deploya till NAS
+    needs: [build, security-gate]
+    runs-on: [self-hosted, nas]
+    # Extra spärr: deploy-jobbet körs ALDRIG för pull_request eller andra
+    # refs, även om någon i framtiden lägger till fler triggers i denna fil.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: receptlista
+          path: artifact
+
+      - name: Deploya till NAS:en
+        run: bash scripts/deploy_nas.sh artifact

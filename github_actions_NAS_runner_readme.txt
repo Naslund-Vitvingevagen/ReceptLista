@@ -1,263 +1,300 @@
-CI/CD MED GITHUB ACTIONS + SJÄLVBYGGD RUNNER PÅ NAS:EN
-=======================================================
+CI/CD MED GITHUB ACTIONS, SÄKERHETSGRIND OCH RUNNER PÅ NAS:EN
+==============================================================
 
-Så sätter du upp automatisk deploy: varje push till main byggs och testas av
-en GitHub Actions-workflow, och en "self-hosted runner" som kör i Container
-Manager på din Synology NAS hämtar resultatet och installerar det på rätt
-ställen (/volume1/webapps/receptdb och /volume1/web/ReceptDB).
+Denna manual beskriver det som faktiskt finns i repot (alla filer som
+nämns här är skapade och committade):
 
-Förberedelserna på NAS:en (mappar, open_basedir, rättigheter) måste redan
-vara klara – se prepare_NAS_readme.txt. .env på NAS:en rörs ALDRIG av
-deployen (den ligger i .gitignore och exkluderas alltid).
+  .github/workflows/build-deploy.yml   huvudpipeline: build -> grind -> deploy
+  .github/workflows/codeql.yml         CodeQL-kodanalys (JavaScript-delen)
+  .github/dependabot.yml               Dependabot för composer + Actions
+  .github/accepted-vulnerabilities.json allowlista över accepterade risker
+  scripts/check-security-gate.sh       säkerhetsgrinden (stoppar deploy)
+  scripts/deploy_nas.sh                installerar artefakten på NAS:en
+  deploy-runner/                       runner-containern för Container Manager
 
-----------------------------------------------------------------------
-1. ÖVERSIKT – FLÖDET
-----------------------------------------------------------------------
+FLÖDET vid varje push till main:
 
   git push till main
         │
         ▼
-  GitHub Actions (jobb "build", ubuntu-latest)
+  job "build" (GitHubs servrar)
     ├── composer install
     ├── scripts/check-no-raw-sql.sh   (CI-spärr mot rå SQL)
-    ├── phpunit mot MariaDB-tjänst (ReceptDB_test, init.test_database.sql)
+    ├── phpunit mot MariaDB-tjänst (ReceptDB_test – ALDRIG ReceptDB)
     └── paketera artefakt receptlista.tar.gz (utan .git/.env/vendor)
-        │  upload-artifact
-        ▼
-  GitHub Actions (jobb "deploy", runs-on: [self-hosted, nas])
-    ├── download-artifact
-    └── scripts/deploy_nas.sh  →  installerar på NAS:en
         │
         ▼
-  /volume1/webapps/receptdb   ← kod (src, bootstrap.php, vendor, …)
-  /volume1/web/ReceptDB         ← endast public/ (index.html, api/)
+  job "security-gate" (GitHubs servrar)
+    ├── Dependabot-alerts (öppna)
+    ├── Code scanning-alerts / CodeQL (öppna)
+    ├── Secret scanning-alerts (öppna)
+    └── composer audit (kända sårbarheter i composer.lock)
+        │  STOPPAR ALLT om något oaccepterat fynd finns
+        ▼
+  job "deploy" (DIN NAS-runner, label "nas")
+    └── scripts/deploy_nas.sh
+          │
+          ▼
+        /volume1/webapps/receptdb   ← kod (src, bootstrap.php, vendor, …)
+        /volume1/web/ReceptDB       ← endast public/ (index.html, api/)
+
+Deploy körs alltså BARA om bygget är grönt OCH säkerhetsgrinden är grön.
 
 ----------------------------------------------------------------------
-2. SKAPA WORKFLOW-FILEN:  .github/workflows/build-deploy.yml
+1. SÄKERHETSSKANNING – VAD SOM ÄR GRATIS OCH VARFÖR REPOT ÄR PUBLIKT
 ----------------------------------------------------------------------
 
-Skapa mappen .github/workflows i repo:t och filen build-deploy.yml med
-följande innehåll (kopiera rakt av):
+GitHub:s gratisnivå beror på om repot är publikt eller privat:
 
-  name: Bygg och deploya till NAS
+  Funktion                Publik repo   Privat repo
+  ----------------------  ------------  ----------------------------
+  Dependabot-alerts       Gratis        Gratis
+  Dependabot-uppdateringar Gratis       Gratis
+  CodeQL (code scanning)  Gratis        Kräver betald Advanced Security
+  Secret scanning         Gratis        Kräver betald Advanced Security
 
-  on:
-    push:
-      branches: [main]
-    workflow_dispatch:
+Ditt repo är PUBLIKT (verifierat via GitHub API) – alltså gäller gratis-
+nivån redan i dag. Konsekvenser att känna till:
 
-  jobs:
-    build:
-      runs-on: ubuntu-latest
-      services:
-        mariadb:
-          image: mariadb:10.11
-          env:
-            MYSQL_ROOT_PASSWORD: testroot
-            MYSQL_DATABASE: ReceptDB_test
-          ports:
-            - 3306:3306
-          options: >-
-            --health-cmd="healthcheck.sh --connect --innodb_initialized"
-            --health-interval=10s --health-timeout=5s --health-retries=5
-      steps:
-        - uses: actions/checkout@v4
-        - uses: shivammathur/setup-php@v2
-          with:
-            php-version: '8.3'
-            extensions: pdo_mysql, curl, mbstring
-            tools: composer
-        - run: composer install --no-interaction
-        - run: bash scripts/check-no-raw-sql.sh
-        - name: Ladda testdatabas-schema
-          run: |
-            sudo apt-get update && sudo apt-get install -y mariadb-client
-            mysql -h 127.0.0.1 -u root -ptestroot < database_init/init.test_database.sql
-        - name: Kör tester mot ReceptDB_test
-          env:
-            DB_HOST: 127.0.0.1
-            DB_NAME: ReceptDB_test
-            DB_USER: root
-            DB_PASSWORD: testroot
-          run: vendor/bin/phpunit
-        - name: Paketera artefakt
-          run: |
-            mkdir -p artifact
-            tar czf artifact/receptlista.tar.gz \
-              --exclude='./.git' --exclude='./.env' --exclude='./vendor' \
-              --exclude='./.phpunit.cache' --exclude='./.DS_Store' \
-              .
-        - uses: actions/upload-artifact@v4
-          with:
-            name: receptlista
-            path: artifact/receptlista.tar.gz
+  - All kod och hela git-historiken är synlig för alla. Historiken är
+    kontrollerad: .env har ALDRIG committats och inga riktiga lösenord eller
+    API-nycklar finns i historiken (verifierat – sökning efter
+    MISTRAL_API_KEY/lösenord gav bara platshållartexter i dokumentation).
+  - CodeQL analyserar INTE PHP (CodeQL saknar PHP-stöd). Den skannar
+    JavaScript-delen i public/. PHP-sidan täcks av composer audit,
+    SQL-spärren och granskning via pull requests.
+  - Publik repo + self-hosted runner är en kombination GitHub avråder ifrån.
+    Mitigeringarna finns i avsnitt 6 – läs det noga.
 
-    deploy:
-      needs: build
-      runs-on: [self-hosted, nas]
-      steps:
-        - uses: actions/checkout@v4
-        - uses: actions/download-artifact@v4
-          with:
-            name: receptlista
-            path: artifact
-        - name: Deploya till NAS:en
-          run: bash scripts/deploy_nas.sh artifact
+AKTIVERA DET SOM INTE AKTIVERAS AV FILERNA (görs i GitHub:s webbgränssnitt):
+
+  1. Secret scanning + Push protection:
+       Repo -> Settings -> Code security and analysis
+       -> aktivera "Secret scanning" och "Push protection" (gratis för
+       publika repon). Push protection stoppar dig från att råka pusha en
+       hemlighet – mycket användbart.
+  2. Dependabot alerts och security updates:
+       Samma sida -> aktivera "Dependabot alerts" och
+       "Dependabot security updates". Versionsuppdateringar styrs av
+       .github/dependabot.yml som redan finns.
+  3. Branch protection för main (VIKTIGT, se avsnitt 6):
+       Repo -> Settings -> Branches -> Add rule för "main":
+       - Require a pull request before merging
+       - Require status checks to pass before merging
+         (välj "build" och "security-gate")
 
 ----------------------------------------------------------------------
-3. SKAPA DEPLOY-SKRIPTET:  scripts/deploy_nas.sh
+2. SÄKERHETSGRINDEN – SÅ FUNGERAR "ACCEPTERAT"
 ----------------------------------------------------------------------
 
-Skapa scripts/deploy_nas.sh i repo:t (körs alltså på NAS:en av runnern):
+Grinden (scripts/check-security-gate.sh) hämtar ÖPPNA alerts via GitHub:s
+API och kör composer audit. Allt som är öppet och INTE accepterat stoppar
+deployen. Två sätt att acceptera (använd båda vid behov):
 
-  #!/usr/bin/env bash
-  # scripts/deploy_nas.sh – installerar artefakten från GitHub Actions
-  # på rätt platser på NAS:en. Körs av den självbyggda runnern.
-  # .env på NAS:en rörs ALDRIG (exkluderas nedan och är skyddad mot --delete).
-  set -euo pipefail
+  A. Avfärda i GitHub:s UI (dismiss):
+       Repo -> Security -> t.ex. Dependabot -> klicka på alerten ->
+       "Dismiss" -> välj orsak ("Accepted risk" / "False positive").
+     Avfärdade alerts räknas inte som öppna och stoppar alltså inte.
 
-  ARTIFACT_DIR="${1:-artifact}"
-  CODE_DIR=/volume1/webapps/receptdb
-  WEB_DIR=/volume1/web/ReceptDB
+  B. Allowlist-filen .github/accepted-vulnerabilities.json:
+     Lägg till en post, commita (gärna via pull request så acceptansen
+     granskas). Exempel:
 
-  TMP=$(mktemp -d)
-  tar xzf "$ARTIFACT_DIR"/receptlista.tar.gz -C "$TMP"
+       {
+         "accepted": [
+           { "type": "dependabot", "number": 7,
+             "reason": "Dev-beroende som aldrig körs i produktion",
+             "accepted_by": "andreas", "date": "2025-01-31" },
+           { "type": "composer", "advisory": "GHSA-xxxx-xxxx-xxxx",
+             "reason": "Sårbarheten sitter i testkod som inte nås",
+             "accepted_by": "andreas", "date": "2025-01-31" }
+         ]
+       }
 
-  # Kod utanför webroten (befintlig .env ligger kvar – exclude skyddar den)
-  rsync -a --delete \
-    --exclude='.git' --exclude='.env' --exclude='vendor' --exclude='.phpunit.cache' \
-    "$TMP"/ "$CODE_DIR"/
+     - "type" för GitHub-alerts: "dependabot", "code-scanning" eller
+       "secret-scanning". "number" är alertens nummer (sista siffran i
+       URL:en på GitHub, t.ex. .../security/dependabot/7).
+     - För composer audit: "type": "composer" och "advisory" = ett av
+       id:na (GHSA-/CVE-/PKSA-). Ett råd kan ha flera id:n – det räcker
+       att acceptera ETT av dem.
+     - Filen innehåller utförliga instruktioner i sitt _comment-fält.
 
-  # Endast innehållet i public/ till webroten
-  rsync -a --delete "$TMP"/public/ "$WEB_DIR"/
-
-  # Composer-beroenden (vendor/ ingick inte i artefakten)
-  cd "$CODE_DIR"
-  composer install --no-dev --optimize-autoloader
-
-  # Rättigheter (PHP kör som http)
-  chown -R http:http "$CODE_DIR" "$WEB_DIR"
-  chmod -R u+rwX,go+rX "$CODE_DIR" "$WEB_DIR"
-
-  rm -rf "$TMP"
-  echo "Deploy klar: $WEB_DIR och $CODE_DIR"
-
-  chmod +x scripts/deploy_nas.sh
-
-----------------------------------------------------------------------
-4. RUNNER I CONTAINER MANAGER PÅ NAS:EN
-----------------------------------------------------------------------
-
-Skapa på NAS:en (t.ex. via SSH) mappen:
-
-  /volume1/docker/receptlista-runner/
-
-4a. Filen Dockerfile i den mappen (actions-runner + PHP/composer/rsync,
-     så deploy-skriptet kan köras direkt i containern):
-
-  FROM ghcr.io/actions/actions-runner:latest
-  USER root
-  RUN apt-get update && apt-get install -y --no-install-recommends \
-      php-cli php-curl php-mbstring php-mysql php-xml composer rsync \
-    && rm -rf /var/lib/apt/lists/*
-  USER runner
-
-4b. Filen docker-compose.yml i samma mapp. Hemligheterna läggs i en .env
-    bredvid (ALDRIG i git – lägg till "deploy-runner/.env" i .gitignore på
-    NAS:en eller håll hela mappen utanför repot):
-
-  services:
-    runner:
-      build: .
-      user: "0:0"                      # behövs för chown http:http vid deploy
-      environment:
-        REPO_URL: "https://github.com/<DITT_GITHUB_ANVANDARNAMN>/ReceptLista"
-        RUNNER_NAME: "nas-receptlista"
-        RUNNER_TOKEN: "${RUNNER_TOKEN}"   # från GitHub, se 4c
-        RUNNER_LABELS: "nas"
-        ACCESS_TOKEN: "${ACCESS_TOKEN}"   # PAT med repo-scope, se 4d
-        EPHEMERAL: "true"                 # ny registrering per jobb (säkrare)
-        RUNNER_WORKDIR: "/work"
-      volumes:
-        - /volume1/web:/volume1/web               # webrot
-        - /volume1/webapps:/volume1/webapps   # kod utanför webroten
-        - runner-work:/work
-      restart: unless-stopped
-  volumes:
-    runner-work:
-
-4c. Hämta RUNNER_TOKEN:
-    GitHub -> ditt repo -> Settings -> Actions -> Runners -> "New self-hosted
-    runner" -> Linux -> x64. Kopiera token från konfigurationskommandot.
-
-4d. Skapa ACCESS_TOKEN (PAT):
-    GitHub -> Settings (din profil) -> Developer settings -> Personal access
-    tokens -> Fine-grained -> bara repot ReceptLista, behörighet "Contents:
-    Read and write" (behövs för checkout i jobben).
-
-4e. Lägg token i /volume1/docker/receptlista-runner/.env:
-
-  RUNNER_TOKEN=ghh_xxxxxxxxxxxx
-  ACCESS_TOKEN=github_pat_xxxxxxxxxxxx
-
-4f. Starta i Container Manager:
-    Container Manager -> Project -> Create -> välj mappen
-    /volume1/docker/receptlista-runner (docker-compose.yml) -> Starta.
-    Eller över SSH:
-      cd /volume1/docker/receptlista-runner && sudo docker compose up -d --build
-
-    Kontrollera att runnern syns som "Idle" under
-    GitHub -> repo -> Settings -> Actions -> Runners.
+Grinden fallerar SÄKERT (fail closed): om GitHub API svarar 403/404
+(t.ex. för att secret scanning inte aktiverats) stoppas deployen med en
+förklarande text. Lösningen är antingen att aktivera funktionen i
+Settings, eller att lägga en fine-grained PAT som hemligheten GH_PAT
+(repo -> Settings -> Secrets and variables -> Actions) med läsrättighet
+på alerts – då används den i stället för GITHUB_TOKEN.
 
 ----------------------------------------------------------------------
-5. FÖRSTA KÖRNINGEN
+3. WORKFLOW-FILEN build-deploy.yml – JOBBEN
 ----------------------------------------------------------------------
 
-1. Committa och pusha .github/workflows/build-deploy.yml och
-   scripts/deploy_nas.sh till main.
-2. GitHub -> repo -> Actions: följ körningen. "build" ska bli grön
-   (composer, SQL-spärr, phpunit mot ReceptDB_test, artefakt).
-3. "deploy" körs på din NAS-runner och installerar filerna.
-4. Verifiera på NAS:en:
-     ls /volume1/web/ReceptDB/          # index.html, api/
-     ls /volume1/webapps/receptdb/    # src, bootstrap.php, vendor, .env (oförändrad!)
-   och öppna http://<NAS-IP>/ReceptDB/ i webbläsaren.
-5. Testa AI-förslaget (URL i formuläret) – .env med MISTRAL_API_KEY ska
-   fortfarande finnas kvar och fungera.
+  build:          Ubuntu + MariaDB 10.11-tjänst. Composer, SQL-spärr,
+                  phpunit mot ReceptDB_test (init.test_database.sql),
+                  paketering. Artefakten sparas 7 dagar.
+  security-gate:  Kör scripts/check-security-gate.sh. Behöver
+                  security-events: read på GITHUB_TOKEN (sätts i filen).
+  deploy:         Körs på [self-hosted, nas]. Har en extra if-spärr så att
+                  den ALDRIG körs för pull_request, även om någon lägger
+                  till fler triggers i framtiden. concurrency: nas-deploy
+                  ser till att två deployer aldrig kör samtidigt.
 
 ----------------------------------------------------------------------
-6. SÄKERHET – VIKTIGT MED SELF-HOSTED RUNNER
+4. DEPLOY-SKRIPTET scripts/deploy_nas.sh
 ----------------------------------------------------------------------
 
-En self-hosted runner kan köra GODTYCKLIG kod från workflow-filer. Därför:
-  - Ha repot PRIVAT (annars kan vem som helst pusha workflows som kör
-    kod på din NAS).
-  - Använd EPHEMERAL: "true" (som ovan) så registreras runnern om varje gång.
-  - PAT:en ska vara fine-grained och bara ha access till detta repo.
-  - .env med DB-lösenord och MISTRAL_API_KEY ligger bara på NAS:en och är
-    git-ignorerad – deployen skriver aldrig över den.
-  - Skydda branchen main (Settings -> Branches -> require PR eller minst
-    "Require status checks" så deploy bara körs efter gröna tester).
+Körs av runnern på NAS:en. Packar upp artefakten och rsync:ar:
+
+  - allt utom public/  -> /volume1/webapps/receptdb  (kod utanför webroten)
+  - endast public/     -> /volume1/web/ReceptDB      (webroten)
+
+Sedan composer install --no-dev och chown till http:http (uid/gid 1026,
+ändra via HTTP_UID/HTTP_GID om din NAS har andra – kolla med "id http").
+
+SKYDD SOM ÄR INBYGGDA:
+  - .env exkluderas alltid (skrivs aldrig över, raderas aldrig av --delete)
+  - vendor/ exkluderas från rsync (byggs om av composer i stället)
+  - Skriptet vägrar köra om kodmappen eller webroten saknas
+  - Databasen ReceptDB rörs INTE – migreringar körs manuellt via
+    phpMyAdmin (se database_init/readme.txt)
 
 ----------------------------------------------------------------------
-7. FELSÖKNING
+5. RUNNER I CONTAINER MANAGER PÅ NAS:EN (steg för steg)
 ----------------------------------------------------------------------
 
-  Symptom                              Orsak / lösning
-  -----------------------------------  -----------------------------------
-  Runner syns inte som Idle            fel RUNNER_TOKEN/REPO_URL; kolla
-                                       container-loggen (docker compose logs)
-  build failar på phpunit              MariaDB-tjänsten inte igång än –
-                                       healthcheck väntar; kör om jobbet
-  deploy failar "permission denied"    runnern körs inte som root
-                                       (user: "0:0" i compose)
-  deploy failar "rsync not found"      bygg om bilden (docker compose up
-                                       -d --build)
-  .env försvann efter deploy           ska inte hända – .env är exkluderad;
-                                       kontrollera att deploy_nas.sh är enligt
-                                       denna manual
-  Gamla filer ligger kvar i webroten   rsync --delete rensar; kontrollera
-                                       att sökvägarna i skriptet är rätt
-  Ändringar syns inte direkt i UI:t    PHP opcache – ladda om sidan eller
-                                       starta om Web Station/PHP-FPM
-  Artefakt saknas i deploy             "needs: build" måste vara grön först
+Förberedelserna (mappar, open_basedir, rättigheter) måste redan vara klara
+– se prepare_NAS_readme.txt. Appen ska alltså redan fungera manuellt
+installerad innan du sätter upp automatisk deploy.
+
+  1. Skapa mappen på NAS:en (via SSH eller File Station):
+       /volume1/docker/receptlista-runner/
+
+  2. Kopiera INNEHÅLLET i repots deploy-runner/ dit:
+       Dockerfile, entrypoint.sh, docker-compose.yml, .env.example
+     (Enklast: ladda ner repot som zip på din dator, packa upp, kopiera
+     mappen via File Station. Eller scp:)
+       scp -r deploy-runner admin@<NAS-IP>:/volume1/docker/receptlista-runner/
+
+  3. Skapa en fine-grained PAT (Access token) på GitHub:
+       Profil -> Settings -> Developer settings -> Personal access tokens
+       -> Fine-grained tokens -> Generate new token
+       - Repository access: Only select repositories -> ReceptLista
+       - Permissions -> Repository permissions -> Administration:
+         Read and write  (krävs för att hämta registreringstokens)
+       - INGA andra behörigheter.
+     Kopiera token (börjar på github_pat_...).
+
+  4. Skapa filen .env i /volume1/docker/receptlista-runner/ (kopiera
+     .env.example och fyll i):
+       REPO_URL=https://github.com/Naslund-Vitvingevagen/ReceptLista
+       ACCESS_TOKEN=github_pat_din_token_har
+       RUNNER_NAME=nas-receptlista
+       RUNNER_LABELS=nas
+       EPHEMERAL=true
+       HTTP_UID=1026        # kolla med: ssh admin@NAS "id http"
+       HTTP_GID=1026
+     .env får ALDRIG committas – den är git-ignorerad.
+
+  5. Starta i Container Manager:
+       Container Manager -> Project -> Create
+       -> välj mappen /volume1/docker/receptlista-runner
+       -> Next -> Start (bygger imagen första gången, tar några minuter)
+     Eller via SSH:
+       cd /volume1/docker/receptlista-runner && sudo docker compose up -d --build
+
+  6. Verifiera:
+       - Container Manager -> Container -> receptlista-runner ska vara "Running"
+       - GitHub -> repo -> Settings -> Actions -> Runners:
+         "nas-receptlista" ska synas som Idle
+       - Loggar vid problem: docker compose logs -f (i projektmappen)
+
+SÅ FUNGERAR RUNNER-CONTAINERN (deploy-runner/):
+  - Dockerfile: Ubuntu 24.04 + PHP 8.3 + Composer + rsync + jq. Runner
+    laddas ner vid containerstart (alltid senaste versionen, både x64 och
+    arm64 – fungerar oavsett NAS-modell).
+  - entrypoint.sh: hämtar en FÄRSK registreringstoken via GitHub API med
+    din PAT (token från GitHub:s UI gäller bara 1 timme – därför används
+    PAT i stället), registrerar runnern som EPHEMERAL (tillfällig
+    registrering som tas bort efter varje jobb – säkrare) och loopar.
+  - Containern kör som root (behöver chown:a till http på NAS:en). Runner
+    tillåter det uttryckligen via RUNNER_ALLOW_RUNASROOT=1 (verifierat i
+    actions/runner:s källkod: config.sh vägrar root annars).
+
+----------------------------------------------------------------------
+6. SÄKERHET – PUBLIK REPO + RUNNER PÅ DIN NAS (LÄS NOGA)
+----------------------------------------------------------------------
+
+En self-hosted runner kör godtycklig kod från workflow-filer. Med ett
+PUBLIKT repo måste du därför hålla tungan rätt i mun:
+
+  - Workflow-filen triggas BARA av push till main och manuell körning –
+    aldrig pull_request. Deploy-jobbet har dessutom en extra if-spärr.
+    Ändra INTE detta.
+  - Branch protection på main (avsnitt 1, punkt 3): kräv pull request +
+    gröna status checks. Då kan ingen (heller du själv av misstag) pusha
+    workflow-ändringar direkt till main.
+  - Ge INGEN annan write-access till repot. Publika repon kan få pull
+    requests från vem som helst – GitHub kräver manuellt godkännande innan
+    fork-PR:ars workflows får köra på self-hosted runners, men lita inte
+    blint på det: klicka ALDRIG "Approve and run" för en okänd persons PR.
+  - PAT:en i deploy-runner/.env har bara Administration-behörighet på
+    detta repo – inget annat. Den ligger bara på NAS:en.
+  - .env med DB-lösenord och MISTRAL_API_KEY ligger bara på NAS:en och
+    rörs aldrig av deployen.
+  - EPHEMERAL=true: runnern registreras om för varje jobb, så inga
+    filer eller hemligheter ligger kvar mellan jobb.
+
+----------------------------------------------------------------------
+7. FÖRSTA KÖRNINGEN
+----------------------------------------------------------------------
+
+  1. Repot är redan publikt. Aktivera secret scanning, push protection och
+     Dependabot enligt avsnitt 1 (repo -> Settings -> Code security).
+  2. Committa och pusha allt till main (via pull request om branch
+     protection redan är på).
+  3. GitHub -> repo -> Actions: följ körningen.
+     - "build" ska bli grön.
+     - "security-gate" ska bli grön (är den röd: läs loggen – den säger
+       exakt vilken alert som stoppar och hur du accepterar/åtgärdar).
+     - "deploy" körs på din NAS-runner.
+       Första gången CodeQL körts kan codeql.yml-workflow:n behöva en
+       körning innan code-scanning-alerts finns – grinden hanterar
+       "inga alerts" som grönt.
+  4. Verifiera på NAS:en:
+       ls /volume1/web/ReceptDB/          # index.html, api/
+       ls /volume1/webapps/receptdb/      # src, bootstrap.php, vendor, .env
+     och öppna http://<NAS-IP>/ReceptDB/ i webbläsaren.
+  5. Om ändringar inte syns direkt: starta om PHP-paketet
+     (sudo synopkg restart PHP8.4) – opcache/realpath-cache.
+
+----------------------------------------------------------------------
+8. FELSÖKNING
+----------------------------------------------------------------------
+
+  Symptom                            Orsak / lösning
+  ---------------------------------  ----------------------------------------
+  security-gate röd "HTTP 403"       Funktionen inte aktiverad i Settings
+                                     (avsnitt 1) eller GITHUB_TOKEN räcker
+                                     inte – sätt hemligheten GH_PAT
+  security-gate röd med alert-list  Åtgärda, dismiss:a i UI, eller lägg till
+                                     i accepted-vulnerabilities.json (avsn 2)
+  deploy når aldrig NAS:en           security-gate eller build inte grön –
+                                     deploy körs bara efter båda
+  Runner syns inte som Idle          Fel REPO_URL/ACCESS_TOKEN; kolla
+                                     docker compose logs. PAT:en behöver
+                                     Administration: read/write på repot
+  deploy failar "permission denied"  Containern kör inte som root
+                                     (user: "0:0" i compose) eller fel
+                                     HTTP_UID/HTTP_GID (kolla: id http)
+  deploy failar "rsync not found"    Imagen är gammal – bygg om:
+                                     docker compose up -d --build
+  .env försvann efter deploy          Ska inte hända – .env är exkluderad;
+                                     kontrollera deploy_nas.sh
+  Ändringar syns inte i UI:t         PHP opcache – starta om PHP-paketet
+  CodeQL hittar inget att analysera  Normalt: repot har ingen .js-fil,
+                                     koden ligger inline i index.html.
+                                     CodeQL analyserar inline-script i
+                                     HTML från och med senare versioner –
+                                     om inget hittas är PHP-delen ändå
+                                     täckt av composer audit + SQL-spärren

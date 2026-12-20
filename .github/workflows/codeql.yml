@@ -1,0 +1,54 @@
+name: "CodeQL – kodanalys"
+
+# CodeQL är GitHubs statiska kodanalys. Den är GRATIS för publika repon
+# (kräver GitHub Advanced Security för privata repon – därför är repot publikt).
+#
+# VIKTIGT: CodeQL stödjer INTE PHP. Den analyserar alltså bara JavaScript-
+# delen (frontend-koden i public/). PHP-sidan täcks i stället av:
+#   - composer audit        (kända sårbarheter i beroenden, körs i security-gate)
+#   - scripts/check-no-raw-sql.sh (CI-spärr mot rå SQL, körs i build-jobbet)
+#   - manuell granskning via pull requests
+#
+# Resultat syns under repo:t -> Security -> Code scanning.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Kör varje måndag morgon även om inget pushats (nya regler släpps löpande)
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Krävs för att ladda upp analysresultatet till Code scanning
+  security-events: write
+  actions: read
+
+jobs:
+  analyze:
+    name: Analysera (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Lägg ALDRIG till 'ruby'/'python' etc här "för säkerhets skull" –
+        # bara språk som faktiskt finns i repot ska analyseras.
+        language: [ 'javascript-typescript' ]
+    steps:
+      - name: Checka ut koden
+        uses: actions/checkout@v4
+
+      - name: Initiera CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          # Frågor som kör: security-extended ger fler regler än default
+          queries: security-extended
+
+      - name: Analysera
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"

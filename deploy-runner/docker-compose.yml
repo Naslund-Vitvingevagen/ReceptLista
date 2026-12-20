@@ -1,0 +1,43 @@
+# docker-compose.yml för ReceptListas GitHub Actions-runner på Synology NAS.
+# Körs i Container Manager (version 24.0.2-1707 eller senare):
+#   Container Manager -> Project -> Create -> välj DENNA mapp
+#   (deploy-runner/) -> Next -> Start.
+#
+# Hemligheterna (ACCESS_TOKEN) ligger i .env bredvid denna fil – ALDRIG i git
+# (.env är git-ignorerad, se .env.example för mall).
+#
+# VIKTIGT om volumes: containern måste komma åt NAS:ens riktiga mappar för
+# att deploy-skriptet ska kunna installera där:
+#   /volume1/web       -> webroten (public/ hamnar i /volume1/web/ReceptDB)
+#   /volume1/webapps   -> kodmappen (/volume1/webapps/receptdb)
+# Sökvägarna till vänster är NAS:ens – ändra INTE dem om dina mappar ligger
+# där standardmanualerna (prepare_NAS_readme.txt) säger.
+
+services:
+  runner:
+    build: .
+    container_name: receptlista-runner
+    # Root behövs för att deploy-skriptet ska kunna chown:a till http:http
+    # på NAS:en. Runner tillåter root via RUNNER_ALLOW_RUNASROOT (sätts i
+    # Dockerfile). Begränsa därför vem som får pusha workflows – se
+    # github_actions_NAS_runner_readme.txt avsnittet om säkerhet.
+    user: "0:0"
+    environment:
+      REPO_URL: "${REPO_URL:?Sätt REPO_URL i .env}"
+      ACCESS_TOKEN: "${ACCESS_TOKEN:?Sätt ACCESS_TOKEN i .env}"
+      RUNNER_NAME: "${RUNNER_NAME:-nas-receptlista}"
+      RUNNER_LABELS: "${RUNNER_LABELS:-nas}"
+      EPHEMERAL: "${EPHEMERAL:-true}"
+      RUNNER_WORKDIR: "/work"
+      # uid/gid för användaren "http" på NAS:en – kolla med: ssh admin@NAS "id http"
+      HTTP_UID: "${HTTP_UID:-1026}"
+      HTTP_GID: "${HTTP_GID:-1026}"
+      TZ: "${TZ:-Europe/Stockholm}"
+    volumes:
+      - /volume1/web:/volume1/web
+      - /volume1/webapps:/volume1/webapps
+      - runner-work:/work
+    restart: unless-stopped
+
+volumes:
+  runner-work:

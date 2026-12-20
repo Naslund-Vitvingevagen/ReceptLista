@@ -34,3 +34,16 @@ API: JSON-svar fran filer i public/api/, en fil per resurs.
 
 Kor tester lokalt (mot separat testdatabas, inte ReceptDB):
 docker compose exec web sh -c "DB_HOST=test-db DB_NAME=ReceptDB_test DB_USER=app DB_PASSWORD=app vendor/bin/phpunit"
+
+CI/CD (se github_actions_NAS_runner_readme.txt for full manual):
+- Pipeline: .github/workflows/build-deploy.yml - build (composer, SQL-sparr,
+  phpunit mot ReceptDB_test) -> security-gate -> deploy pa NAS-runner.
+- Deploy stoppas automatiskt om scripts/check-security-gate.sh hittar
+  oaccepterade sarbarheter (Dependabot, CodeQL, secret scanning, composer
+  audit). Acceptera medvetna risker via dismiss i GitHub UI eller
+  .github/accepted-vulnerabilities.json - lagg ALDRIG till en post utan
+  "reason".
+- Repot ar PUBLIKT (krav for gratis CodeQL/secret scanning). Workflow-filen
+  fa ALDRIG triggas av pull_request - deploy-jobbet kor kod pa NAS:en.
+- Runner-containern byggs fran deploy-runner/ och kor i Container Manager
+  pa NAS:en. deploy-runner/.env (med ACCESS_TOKEN) far ALDRIG committas.

@@ -3,3 +3,5 @@ vendor/
 .DS_Store
 composer.phar
 composer-setup.php
+# Runner-containerns hemligheter (ACCESS_TOKEN) – får ALDRIG committas
+deploy-runner/.env

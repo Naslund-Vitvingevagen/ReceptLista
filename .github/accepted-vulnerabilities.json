@@ -1,0 +1,30 @@
+{
+  "_comment": [
+    "ACCEPTERADE SÅRBARHETER – allowlistan för säkerhetsgrinden.",
+    "",
+    "Säkerhetsgrinden (scripts/check-security-gate.sh) stoppar deploy om det finns",
+    "ÖPPNA fynd som INTE står här. Fynd som avfärdats (dismissed) direkt i GitHub:",
+    "s UI räknas också som accepterade och behöver INTE stå här.",
+    "",
+    "Lägg till en post när du medvetet accepterar en risk du inte tänker åtgärda:",
+    "",
+    "  GitHub-alert (Dependabot / Code scanning / Secret scanning):",
+    "    { \"type\": \"dependabot\", \"number\": 7,",
+    "      \"reason\": \"Dev-beroende som aldrig körs i produktion\",",
+    "      \"accepted_by\": \"andreas\", \"date\": \"2025-01-31\" }",
+    "    \"type\" är exakt ett av: dependabot, code-scanning, secret-scanning.",
+    "    \"number\" är alertens nummer (syns i URL:en på GitHub, t.ex. .../security/dependabot/7).",
+    "",
+    "  composer audit-fynd (känd sårbarhet i composer.lock):",
+    "    { \"type\": \"composer\", \"advisory\": \"GHSA-xxxx-xxxx-xxxx\",",
+    "      \"reason\": \"...\", \"accepted_by\": \"andreas\", \"date\": \"2025-01-31\" }",
+    "    \"advisory\" är ett av id:na som composer audit skriver ut (GHSA-..., CVE-...",
+    "    eller PKSA-...). Ett råd kan ha flera id:n (t.ex. både GHSA och CVE) – det",
+    "    räcker att acceptera ETT av dem, då täcks hela rådet.",
+    "",
+    "Ändringar i denna fil bör göras via pull request så att acceptansen granskas.",
+    "Ta bort poster när sårbarheten åtgärdats – gamla poster gör ingen skada men",
+    "städning håller filen läsbar."
+  ],
+  "accepted": []
+}
