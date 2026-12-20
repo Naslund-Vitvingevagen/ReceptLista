@@ -1,10 +1,13 @@
 # Feature: AI-förslag vid inlänkning av recept-URL
 
-> **Status (2026-12-20):** Implementerad – public/api/suggest.php finns och
-> formuläret i public/index.html förifylls via suggestFromUrl(). En punkt i
-> acceptanskriterierna är **ej uppfylld än**: testerna som listas nedan
-> (mockad Mistral, privat-IP-block, saknad API-nyckel, ogiltiga tag_id:n)
-> är inte skrivna – tests/ innehåller bara DbTest.php.
+> **Status (2026-12-20):** Implementerad – logiken ligger i src/Suggest.php
+> (public/api/suggest.php är ett tunt skal) och formuläret i public/index.html
+> förifylls via suggestFromUrl(). Acceptanskriteriets testpunkt är uppfylld:
+> tests/SuggestTest.php (giltig URL med mockad Mistral, privat-IP-block,
+> saknad API-nyckel, ogiltiga tag_id:n, fallback-kedjan, trunkering till 30
+> tecken) och tests/ReceptIngredienserTest.php (SSRF-valideringen
+> isAllowedUrl). Körs med vendor/bin/phpunit mot ReceptDB_test – se AGENTS.md
+> för exakt kommando.
 
 ## Avsikt
 När användaren klistrar in en URL i "Lägg till recept" ska appen automatiskt
