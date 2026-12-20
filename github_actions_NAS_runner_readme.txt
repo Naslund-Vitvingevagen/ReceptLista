@@ -181,6 +181,10 @@ SKYDD SOM ÄR INBYGGDA:
 5. RUNNER I CONTAINER MANAGER PÅ NAS:EN (steg för steg)
 ----------------------------------------------------------------------
 
+För en MYCKET detaljerad, granulär guide med exakta klick och
+kontrollpunkter för varje steg: se nas_runner_steg_for_steg.txt.
+Kortversionen följer nedan.
+
 Förberedelserna (mappar, open_basedir, rättigheter) måste redan vara klara
 – se prepare_NAS_readme.txt. Appen ska alltså redan fungera manuellt
 installerad innan du sätter upp automatisk deploy.

@@ -1,0 +1,230 @@
+NAS-RUNNER – STEG FÖR STEG (granulär guide)
+=============================================
+
+Denna guide sätter upp den self-hosted GitHub Actions-runner som kör
+DEPLOY-jobbet på din Synology NAS. Bygge, tester och säkerhetsgrind körs
+redan i GitHubs moln – runnern behövs BARA för det sista steget: att
+installera filerna på NAS:en.
+
+FÖRUTSÄTTNINGAR (kolla att dessa är klara först):
+  [ ] SSH är aktiverat på NAS:en (Kontrollpanel -> Terminal & SNMP)
+  [ ] Appen är redan MANUELLT installerad och fungerar på NAS:en
+      (se manual_install_NAS_readme.txt) – mapparna
+      /volume1/webapps/receptdb och /volume1/web/ReceptDB finns,
+      och .env med databasuppgifter ligger i /volume1/webapps/receptdb
+  [ ] Container Manager är installerat (du har version 24.0.2-1707)
+  [ ] Du vet NAS:ens IP-adress (t.ex. 192.168.1.100)
+  [ ] Du har commit aeaac4e eller senare pushad till GitHub
+      (innehåller deploy-runner/ och alla pipeline-filer)
+
+Du behöver: webbläsare (för DSM och GitHub) och gärna Terminal på din
+Mac (för SSH-kommandon). Ersätt <NAS-IP> med din NAS:s IP överallt.
+
+
+=====================================================================
+STEG 1 – Kopiera deploy-runner-mappen till NAS:en
+=====================================================================
+
+Målet: mappen /volume1/docker/receptlista-runner/ på NAS:en ska
+innehålla exakt dessa 4 filer:
+  Dockerfile   entrypoint.sh   docker-compose.yml   .env.example
+
+SÅ HÄR GÖR DU (enklast via File Station):
+  1. Öppna DSM i webbläsaren: http://<NAS-IP>:5000 och logga in.
+  2. Öppna File Station.
+  3. Klicka dig fram till mappen docker (under /volume1/docker).
+     Finns den inte: skapa den (Create -> Create folder, namn: docker).
+  4. Inne i docker: skapa undermappen receptlista-runner
+     (Create -> Create folder, namn: receptlista-runner).
+  5. Öppna mappen receptlista-runner.
+  6. På din Mac: öppna Finder och gå till
+     /Users/andreas/repos/ReceptLista/deploy-runner
+  7. Markera de 4 filerna (Dockerfile, entrypoint.sh,
+     docker-compose.yml, .env.example) och dra dem till File Station-
+     fönstret (eller klicka Upload -> Upload file och välj dem).
+     OBS: .env.example ska INTE döpas om ännu – den är mallen.
+
+ALTERNATIV via Terminal på Macen (om du föredrar det):
+  ssh admin@<NAS-IP>
+  sudo mkdir -p /volume1/docker/receptlista-runner
+  sudo chown -R admin:users /volume1/docker/receptlista-runner
+  exit
+  scp /Users/andreas/repos/ReceptLista/deploy-runner/* \
+      admin@<NAS-IP>:/volume1/docker/receptlista-runner/
+
+SÅ HÄR VET DU ATT STEGET FUNGERADE:
+  I File Station, inne i /volume1/docker/receptlista-runner, ser du
+  exakt 4 filer med namnen ovan.
+
+
+=====================================================================
+STEG 2 – Skapa runner-token (PAT) på GitHub
+=====================================================================
+
+Målet: en long sträng som börjar på github_pat_ ... som ger runnern
+rätt att registrera sig mot ditt repo. Denna token är SEPARAT från
+GH_PAT (som läser säkerhetsalerts) – blanda inte ihop dem.
+
+SÅ HÄR GÖR DU:
+  1. Logga in på GitHub som andrnas.
+  2. Klicka din avatar uppe till höger -> Settings.
+  3. I vänstermenyn, längst ner: Developer settings.
+  4. Klicka Personal access tokens -> Fine-grained tokens.
+  5. Klicka Generate new token.
+  6. Token name: skriv nas-runner-receptlista
+  7. Expiration: välj ett datum långt fram (max 1 år kan väljas).
+     VIKTIGT: när token:en går ut slutar runnern fungera och deploy
+     fastnar i kön. Lägg en påminnelse i kalendern om förnyelse!
+  8. Resource owner: VÄLJ ORGANISATIONEN Naslund-Vitvingevagen
+     (inte andrnas!). Det var detta som gjorde att ReceptLista inte
+     syntes tidigare – väljaren filtrerar på resource owner.
+  9. Repository access: välj Only select repositories.
+     I sökfältet: skriv Recept -> klicka ReceptLista så den markeras.
+ 10. Permissions -> Repository permissions: klicka på Administration
+     och ändra från "No access" till "Access: Read and write".
+     ALLT ANNAT lämnas på "No access" (Contents, Metadata m.m.).
+ 11. Klicka Generate token längst ner.
+ 12. KOPIERA token:en direkt (den börjar på github_pat_...).
+     VARNING: den visas BARA EN gång. Klistra in den tillfälligt i
+     ett textdokument tills den ligger i .env i steg 3.
+
+SÅ HÄR VET DU ATT STEGET FUNGERADE:
+  Du har en lång sträng som börjar på github_pat_11... sparad
+  någonstans säkert.
+
+
+=====================================================================
+STEG 3 – Skapa .env-filen på NAS:en
+=====================================================================
+
+Målet: filen /volume1/docker/receptlista-runner/.env med fyra rader
+ifyllda. Docker compose läser denna fil automatiskt vid start.
+
+  3a. Ta reda på http-användarens uid/gid (behövs för filrättigheter):
+        Öppna Terminal på Macen:
+          ssh admin@<NAS-IP>
+          id http
+        Du får t.ex.: uid=1026(http) gid=1026(http) groups=...
+        Notera siffrorna efter uid= och gid=. Skriv exit för att
+        logga ut.
+
+  3b. Skapa och fyll i .env – välj EN av metoderna:
+
+      METOD A (Text Editor i DSM):
+        1. I File Station, öppna mappen receptlista-runner.
+        2. Högerklicka på .env.example -> Öppna med -> Text Editor.
+        3. Ändra raderna:
+             REPO_URL=https://github.com/Naslund-Vitvingevagen/ReceptLista
+               (ska redan stå rätt – kontrollera stavningen!)
+             ACCESS_TOKEN=klistra in github_pat_... från steg 2
+             HTTP_UID=<siffran från id http, t.ex. 1026>
+             HTTP_GID=<siffran från id http, t.ex. 1026>
+           RUNNER_NAME, RUNNER_LABELS och EPHEMERAL kan stå kvar
+           som de är (nas-receptlista, nas, true).
+        4. Arkiv -> Spara som -> filnamn: .env  (exakt ".env" – punkt
+           först, inget namn före punkten) -> Spara.
+
+      METOD B (Terminal på Macen):
+          ssh admin@<NAS-IP>
+          sudo tee /volume1/docker/receptlista-runner/.env > /dev/null
+        Klistra sedan in hela detta innehåll (med dina värden):
+          REPO_URL=https://github.com/Naslund-Vitvingevagen/ReceptLista
+          ACCESS_TOKEN=github_pat_DIN_TOKEN_HAR
+          RUNNER_NAME=nas-receptlista
+          RUNNER_LABELS=nas
+          EPHEMERAL=true
+          HTTP_UID=1026
+          HTTP_GID=1026
+        Avsluta med Ctrl+D. Skriv exit.
+
+SÅ HÄR VET DU ATT STEGET FUNGERADE:
+  Mappen /volume1/docker/receptlista-runner innehåller nu 5 filer:
+  Dockerfile, entrypoint.sh, docker-compose.yml, .env.example och .env
+  Öppna .env och kontrollera att ACCESS_TOKEN-raden börjar på
+  github_pat_ och att REPO_URL stavas exakt rätt.
+
+
+=====================================================================
+STEG 4 – Starta runnern i Container Manager
+=====================================================================
+
+Målet: containern receptlista-runner körs, och GitHub visar runnern
+"nas-receptlista" som Idle. Då plockar den upp det väntande
+deploy-jobbet automatiskt.
+
+SÅ HÄR GÖR DU:
+  1. Öppna Container Manager i DSM.
+  2. I vänstermenyn: klicka Project.
+  3. Klicka Create (uppe till höger).
+  4. Project name: skriv receptlista-runner
+  5. Path: klicka Select -> navigera till
+     /volume1/docker/receptlista-runner -> välj mappen -> OK.
+     (Container Manager läser docker-compose.yml och .env därifrån.)
+  6. Klicka Next. (Eventuella port-inställningar: vår compose har
+     inga portar, så det finns inget att ändra – klicka Next.)
+  7. Klicka Next igen tills du ser sammanfattningen, klicka sedan
+     Start/Done för att bygga och starta.
+  8. FÖRSTA BYGGET TAR FLERA MINUTER (laddar ner Ubuntu, PHP,
+     Composer m.m.). Ha tålamod. Följ gärna under:
+     Container -> receptlista-runner -> fliken Log.
+
+SÅ HÄR VET DU ATT STEGET FUNGERADE:
+  a) Container Manager -> Container: receptlista-runner har status
+     Running (grön knapp).
+  b) GitHub -> ditt repo -> Settings -> Actions -> Runners:
+     "nas-receptlista" dyker upp med grön Idle-markering
+     (kan ta upp till en minut).
+  c) GitHub -> Actions: det deploy-jobb som låg queuat startar nu
+     automatiskt inom någon minut och kör scripts/deploy_nas.sh.
+
+  OBS: runnern är EPHEMERAL – den registrerar om sig efter varje
+  jobb. Att den växlar mellan Idle och Offline är NORMALT.
+
+VERIFIERA ATT DEployen LANDADE RÄTT (efter att deploy-jobbet är grönt):
+  1. File Station: /volume1/web/ReceptDB/ ska innehålla index.html
+     och mappen api/
+  2. File Station: /volume1/webapps/receptdb/ ska innehålla src/,
+     bootstrap.php, vendor/ – och .env ska finnas kvar ORÖRÄRD
+     (deploy rör aldrig den).
+  3. Öppna http://<NAS-IP>/ReceptDB/ i webbläsaren – appen ska fungera.
+  4. Om ändringar inte syns direkt: starta om PHP-paketet så töms
+     opcache. Via Terminal:
+       ssh admin@<NAS-IP>
+       sudo synopkg restart PHP8.4
+     (eller Paketcentralen -> PHP 8.x -> Åtgärd -> Starta om)
+
+
+=====================================================================
+FELSÖKNING – vanligaste stoppen
+=====================================================================
+
+  Symptom                                      Vad du gör
+  -------------------------------------------  --------------------------------
+  Create project klagar på REPO_URL/           .env saknas eller ligger i fel
+  ACCESS_TOKEN vid start                       mapp – den ska ligga i SAMMA
+                                               mapp som docker-compose.yml
+  Runnern syns inte som Idle på GitHub         Öppna loggen: Container Manager ->
+                                               Container -> receptlista-runner ->
+                                               Log. Vanliga orsaker:
+                                               - fel ACCESS_TOKEN (skapad med fel
+                                                 Resource owner, eller Administration
+                                                 inte satt till Read and write)
+                                               - felstavat REPO_URL
+                                               - token:en har gått ut (Expiration)
+  "denied"/"permission denied" vid deploy      HTTP_UID/HTTP_GID stämmer inte med
+                                               "id http" på din NAS, eller
+                                               containern kör inte som root
+  Bygget verkar ha fastnat                     Första bygget tar 5-10 min –
+                                               vänta och titta i Log-fliken
+  Deploy-jobbet startar inte trots Idle-runner  Labeln måste vara exakt "nas"
+                                               (RUNNER_LABELS i .env) – den
+                                               matchar "runs-on: [self-hosted, nas]"
+  Token:en har gått ut                         Skapa en ny i steg 2 och uppdatera
+                                               ACCESS_TOKEN i .env, starta sedan
+                                               om containern (Container ->
+                                               receptlista-runner -> Action ->
+                                               Stop -> Start)
+
+När allt är grönt: nästa push till main bygger, granskar och deployar
+helt automatiskt. Databasmigreringar kör du fortfarande manuellt via
+phpMyAdmin (se database_init/readme.txt).
