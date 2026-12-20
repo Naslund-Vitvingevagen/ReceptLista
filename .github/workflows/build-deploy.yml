@@ -68,7 +68,17 @@ jobs:
       - name: Ladda testdatabas-schema
         run: |
           sudo apt-get update && sudo apt-get install -y mariadb-client
-          mysql -h 127.0.0.1 -u root -ptestroot < database_init/init.test_database.sql
+          # Vänta tills databasen svarar (containern kan behöva tid att initiera)
+          for i in $(seq 1 30); do
+            mysqladmin --skip-ssl -h 127.0.0.1 -u root -ptestroot ping && break
+            sleep 2
+          done
+          # --skip-ssl behövs: GitHubs nyare ubuntu-runners installerar
+          # MariaDB 11.8-klienten som KRÄVER TLS som standard, men
+          # mariadb:10.11-containern har TLS avstängt. Utan --skip-ssl får man
+          # "ERROR 2026 (HY000): TLS/SSL error: SSL is required, but the server
+          # does not support it" (reproducerat och verifierat lokalt 2026-12).
+          mysql --skip-ssl -h 127.0.0.1 -u root -ptestroot < database_init/init.test_database.sql
 
       - name: Kör tester mot ReceptDB_test
         env:

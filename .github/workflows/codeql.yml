@@ -10,6 +10,13 @@ name: "CodeQL – kodanalys"
 #   - manuell granskning via pull requests
 #
 # Resultat syns under repo:t -> Security -> Code scanning.
+#
+# KONFLIKT ATT KÄNNA TILL: GitHub tillåter INTE både "Default setup" (GitHubs
+# automatiska CodeQL-konfiguration) och denna workflow ("advanced setup")
+# samtidigt. Är Default setup aktiverat i repo:t (Settings -> Code security
+# and analysis -> Code scanning) måste det stängas AV – annars avvisas våra
+# resultat med felet "CodeQL analyses from advanced configurations cannot be
+# processed when the default setup is enabled".
 
 on:
   push:
@@ -30,6 +37,10 @@ permissions:
 jobs:
   analyze:
     name: Analysera (${{ matrix.language }})
+    # Hoppa över Dependabot-PR:ar: deras GITHUB_TOKEN är skrivskyddad, så
+    # uppladdningen av resultat skulle misslyckas med 403. Egna PR:ar
+    # (från samma repo) analyseras som vanligt.
+    if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

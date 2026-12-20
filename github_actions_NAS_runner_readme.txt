@@ -274,6 +274,18 @@ PUBLIKT repo måste du därför hålla tungan rätt i mun:
 
   Symptom                            Orsak / lösning
   ---------------------------------  ----------------------------------------
+  build fallerar: "ERROR 2026 (HY000): TLS/SSL error: SSL is required..."     GitHubs nyare runners installerar MariaDB 11.8-klient som kräver TLS,
+                                     medan testcontainern har TLS avstängt.
+                                     Åtgärdat i workflow-filen med --skip-ssl
+                                     (verifierat lokalt). Push:a bara igen.
+  CodeQL fallerar: "advanced configurations cannot be processed when the      Både GitHubs "Default setup" och vår egen workflow är aktiva – det
+  default setup is enabled"           tillåter GitHub inte. Stäng AV Default
+                                     setup: repo -> Settings -> Code security
+                                     and analysis -> Code scanning -> Default
+                                     setup -> Disable. Behåll vår workflow.
+  CodeQL fallerar på Dependabots PR:ar Dependabots token är skrivskyddad.
+                                     Workflow-filen hoppar nu över
+                                     dependabot[bot]-PR:ar automatiskt.
   security-gate röd "HTTP 403"       Funktionen inte aktiverad i Settings
                                      (avsnitt 1) eller GITHUB_TOKEN räcker
                                      inte – sätt hemligheten GH_PAT
