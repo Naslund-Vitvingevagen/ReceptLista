@@ -2,7 +2,7 @@
     "name": "andrnas/receptlista",
     "description": "ReceptLista - receptdatabas med vanilla JS SPA",
     "type": "project",
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "require": {
         "php": ">=8.2",
         "ext-pdo": "*",
