@@ -202,6 +202,32 @@ VERIFIERA ATT DEployen LANDADE RÄTT (efter att deploy-jobbet är grönt):
 
 
 =====================================================================
+OM RÄTTIGHETER PÅ SYNOLOGY – ACL-LAGER vs UNIX-LAGER
+=====================================================================
+
+Synology har TVÅ rättighetssystem som jobbar parallellt:
+
+  1. DSM:s ACL:er (Access Control Lists) – sätts via
+     Kontrollpanel -> Delad mapp -> web/webapps -> Behörigheter.
+     DETTA lager är det som faktiskt styr om PHP (användaren http)
+     får läsa filerna. Det var därför chown/chmod via SSH "såg ut att
+     fungera" men inte hjälpte vid felsökning – ACL:erna väger tyngre.
+  2. Klassiska unix-rättigheter (ägare + chmod-siffror) – det lager
+     deploy_skriptet sätter (chown http:http, chmod u+rwX,go+rX).
+
+Vad händer när runnern skriver en ny version?
+  - DSM-ACL:erna ändras INTE. De ligger på delade mapparna och
+    föräldramapparna – nya filer ärver föräldramappens ACL:er
+    automatiskt. Så länge http har Läs/Skriv på web och webapps
+    (satt via DSM vid manuell installation) behåller PHP åtkomst,
+    deploy efter deploy.
+  - Unix-ägare/mod sätts om vid VARJE deploy (rsync + chmod, och
+    chown om containern kör som root). Det är samma värden varje
+    gång, så inget "driver" mellan deployer.
+  - .env rörs aldrig av rsync (exkluderad) – den behåller sina
+    rättigheter från den manuella installationen.
+
+=====================================================================
 FELSÖKNING – vanligaste stoppen
 =====================================================================
 
