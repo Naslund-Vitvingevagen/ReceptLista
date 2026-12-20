@@ -1,7 +1,8 @@
 name: Bygg, säkerhetsgranska och deploya till NAS
 
 # FLÖDET (en push till main):
-#   build          – composer, SQL-spärr, phpunit mot testdatabas, paketera
+#   build          – composer, SQL-spärr, phpunit mot testdatabas,
+#                    SonarQube Cloud-analys, paketera
 #        │
 #        ▼
 #   security-gate  – stoppar ALLT om det finns oaccepterade sårbarheter
@@ -52,6 +53,10 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full historik (inte shallow clone) – SonarQube Cloud rekommenderar
+          # det för mer träffsäker analys (blame-information m.m.).
+          fetch-depth: 0
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -87,6 +92,22 @@ jobs:
           DB_USER: root
           DB_PASSWORD: testroot
         run: vendor/bin/phpunit
+
+      - name: SonarQube Cloud-analys (PHP + JavaScript)
+        # Skickar kodanalys till sonarcloud.io, projektet ReceptLista.
+        # Inställningarna (projectKey, organization, vilka mappar som
+        # analyseras) ligger i sonar-project.properties i repo-roten.
+        # KRÄVER hemligheten SONAR_TOKEN (repo -> Settings -> Secrets ->
+        # Actions) – saknas den eller har token gått ut fallerar detta
+        # steg, och därmed hela build-jobbet och deployen.
+        # SONAR_HOST_URL behövs INTE: aktionen riktar sig mot SonarQube
+        # Cloud som standard.
+        # OBS: steget stoppar INTE deployen vid kvalitetsgate-utslag –
+        # resultatet granskas på sonarcloud.io i stället (medvetet val
+        # i början, jfr security-gate som är den spärr som stoppar).
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       - name: Paketera artefakt
         run: |

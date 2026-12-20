@@ -8,6 +8,7 @@ nämns här är skapade och committade):
   .github/workflows/codeql.yml         CodeQL-kodanalys (JavaScript-delen)
   .github/dependabot.yml               Dependabot för composer + Actions
   .github/accepted-vulnerabilities.json allowlista över accepterade risker
+  sonar-project.properties             SonarQube Cloud-konfiguration
   scripts/check-security-gate.sh       säkerhetsgrinden (stoppar deploy)
   scripts/deploy_nas.sh                installerar artefakten på NAS:en
   deploy-runner/                       runner-containern för Container Manager
@@ -21,6 +22,7 @@ FLÖDET vid varje push till main:
     ├── composer install
     ├── scripts/check-no-raw-sql.sh   (CI-spärr mot rå SQL)
     ├── phpunit mot MariaDB-tjänst (ReceptDB_test – ALDRIG ReceptDB)
+    ├── SonarQube Cloud-analys (PHP + JS, kräver SONAR_TOKEN)
     └── paketera artefakt receptlista.tar.gz (utan .git/.env/vendor)
         │
         ▼
@@ -61,8 +63,9 @@ nivån redan i dag. Konsekvenser att känna till:
     API-nycklar finns i historiken (verifierat – sökning efter
     MISTRAL_API_KEY/lösenord gav bara platshållartexter i dokumentation).
   - CodeQL analyserar INTE PHP (CodeQL saknar PHP-stöd). Den skannar
-    JavaScript-delen i public/. PHP-sidan täcks av composer audit,
-    SQL-spärren och granskning via pull requests.
+    JavaScript-delen i public/. PHP-sidan täcks av SonarQube Cloud
+    (se nedan), composer audit, SQL-spärren och granskning via
+    pull requests.
   - Publik repo + self-hosted runner är en kombination GitHub avråder ifrån.
     Mitigeringarna finns i avsnitt 6 – läs det noga.
 
@@ -82,6 +85,32 @@ AKTIVERA DET SOM INTE AKTIVERAS AV FILERNA (görs i GitHub:s webbgränssnitt):
        - Require a pull request before merging
        - Require status checks to pass before merging
          (välj "build" och "security-gate")
+
+SONARQUBE CLOUD – PHP- OCH JS-ANALYS (tillagt 2026-12):
+
+  build-jobbet skickar varje push till main till SonarQube Cloud via
+  den officiella aktionen SonarQube-Scan-Action (SonarSource/
+  sonarqube-scan-action@v9). Inställningarna ligger i
+  sonar-project.properties i repo-roten: projectKey, organization och
+  vilka mappar som analyseras (src, public – tester i tests).
+  Gratis nivå för publika repon, obegränsad analys.
+
+  Resultatet syns på https://sonarcloud.io (projektet ReceptLista):
+  buggar, sårbarheter, code smells och kvalitetsgate. Scan-steget
+  stoppar INTE deployen vid utslag – det är medvetet i början så vi
+  ser resultaten några varv först. Vill du göra det till en spärr
+  senare: lägg ett extra steg som hämtar kvalitetsgate-status via
+  SonarQube:s API, samma mönster som scripts/check-security-gate.sh.
+
+  KRÄVER hemligheten SONAR_TOKEN (ska redan finnas):
+    Repo -> Settings -> Secrets and variables -> Actions ->
+    New repository secret -> Name: SONAR_TOKEN.
+    Token skapas på sonarcloud.io -> din avatar -> My account ->
+    Access Tokens -> Generate Tokens (välj utgångsdatum, max 1 år).
+  VIKTIGT: token har ett UTGÅNGSDATUM. När den går ut fallerar
+  build-jobbet och deployen stoppas – lägg en kalenderpåminnelse och
+  förnya token + uppdatera hemligheten i god tid. Token utan
+  utgångsdatum raderas efter 60 dagars inaktivitet.
 
 ----------------------------------------------------------------------
 2. SÄKERHETSGRINDEN – SÅ FUNGERAR "ACCEPTERAT"
@@ -150,6 +179,7 @@ Utan GH_PAT stoppar grinden deployen med 403 tills token är på plats.
 
   build:          Ubuntu + MariaDB 10.11-tjänst. Composer, SQL-spärr,
                   phpunit mot ReceptDB_test (init.test_database.sql),
+                  SonarQube Cloud-analys (kräver SONAR_TOKEN-hemligheten),
                   paketering. Artefakten sparas 7 dagar.
   security-gate:  Kör scripts/check-security-gate.sh. Behöver
                   security-events: read på GITHUB_TOKEN (sätts i filen).
@@ -303,6 +333,13 @@ PUBLIKT repo måste du därför hålla tungan rätt i mun:
                                      medan testcontainern har TLS avstängt.
                                      Åtgärdat i workflow-filen med --skip-ssl
                                      (verifierat lokalt). Push:a bara igen.
+  SonarQube-steget fallerar          SONAR_TOKEN saknas eller har gått ut –
+                                     skapa ny token på sonarcloud.io (My
+                                     account -> Access Tokens) och uppdatera
+                                     hemligheten SONAR_TOKEN på GitHub.
+                                     Kontrollera också att projectKey och
+                                     organization i sonar-project.properties
+                                     stämmer med projektet på sonarcloud.io
   CodeQL fallerar: "advanced configurations cannot be processed when the      Både GitHubs "Default setup" och vår egen workflow är aktiva – det
   default setup is enabled"           tillåter GitHub inte. Stäng AV Default
                                      setup: repo -> Settings -> Code security
