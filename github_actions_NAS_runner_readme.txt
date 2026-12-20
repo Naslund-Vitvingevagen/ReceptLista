@@ -125,6 +125,11 @@ SONARQUBE CLOUD – PHP- OCH JS-ANALYS (tillagt 2026-12):
   request-hopp men Sonars statiska analys inte kan följa egna
   valideringsfunktioner; se posternas reason-fält).
 
+  FÖR KOMPLETT DOKUMENTATION av hela SonarQube-uppsättningen (setup
+  steg för steg, token-hantering, status-synk med GitHub, felsökning
+  och historik över första scannens fynd): se sonarqube_readme.txt
+  i repo-roten.
+
 ----------------------------------------------------------------------
 2. SÄKERHETSGRINDEN – SÅ FUNGERAR "ACCEPTERAT"
 ----------------------------------------------------------------------
