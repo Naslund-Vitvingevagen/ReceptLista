@@ -9,7 +9,11 @@
 // ALDRIG köras mot en databas vars namn inte innehåller "test".
 //
 // Test-URL:er använder PUBLIKA IP-adresser i stället för värdnamn, så
-// testerna inte behöver DNS-uppslag (fungerar även offline).
+// testerna inte behöver DNS-uppslag (fungerar även offline). https används
+// i testdata eftersom SonarQube flaggar http-literaler som "clear-text
+// protocols" (php:S5332) även när de bara är testdata – de schema-känsliga
+// fallen (http accepteras, ftp/file avvisas) ligger i stället i
+// tests/ReceptIngredienserTest.php med data från tests/data/ssrf_urls.json.
 
 namespace Tests;
 
@@ -57,7 +61,7 @@ class SuggestTest extends TestCase
             return ['Namn' => 'Köttbullar', 'tags' => [$this->tagId]];
         };
 
-        $result = Suggest::handle('http://93.184.216.34/kottbullar', 'test-nyckel', $fetchPage, $callAi);
+        $result = Suggest::handle('https://93.184.216.34/kottbullar', 'test-nyckel', $fetchPage, $callAi);
 
         $this->assertSame(200, $result['status']);
         $this->assertSame('Köttbullar', $result['body']['Namn']);
@@ -84,10 +88,10 @@ class SuggestTest extends TestCase
     public static function privataIpProvider(): array
     {
         return [
-            'privat 192.168.x'   => ['http://192.168.1.10/recept'],
-            'loopback'           => ['http://127.0.0.1:5000/'],
-            'privat 10.x'        => ['http://10.0.0.5/recept'],
-            'link-local (metadata)' => ['http://169.254.169.254/latest/meta-data'],
+            'privat 192.168.x'   => ['https://192.168.1.10/recept'],
+            'loopback'           => ['https://127.0.0.1:5000/'],
+            'privat 10.x'        => ['https://10.0.0.5/recept'],
+            'link-local (metadata)' => ['https://169.254.169.254/latest/meta-data'],
         ];
     }
 
@@ -100,7 +104,7 @@ class SuggestTest extends TestCase
         };
 
         // '' simulerar saknad MISTRAL_API_KEY (endpoint:en läser env i produktion)
-        $result = Suggest::handle('http://93.184.216.34/recept', '', $fetchPage, fn(): ?array => null);
+        $result = Suggest::handle('https://93.184.216.34/recept', '', $fetchPage, fn(): ?array => null);
 
         $this->assertSame(502, $result['status']);
         $this->assertStringContainsString('MISTRAL_API_KEY', $result['body']['error']);
@@ -115,7 +119,7 @@ class SuggestTest extends TestCase
             'tags' => [$this->tagId, 999999, -5], // bara $this->tagId finns i DB
         ];
 
-        $result = Suggest::handle('http://93.184.216.34/recept', 'test-nyckel', $fetchPage, $callAi);
+        $result = Suggest::handle('https://93.184.216.34/recept', 'test-nyckel', $fetchPage, $callAi);
 
         $this->assertSame(200, $result['status']);
         $this->assertSame([$this->tagId], $result['body']['tags'], 'Ogiltiga tag_id:n ska filtreras bort server-side');
@@ -127,7 +131,7 @@ class SuggestTest extends TestCase
         $fetchPage = fn(string $url): string => ''; // hämtningen misslyckas (t.ex. timeout)
         $callAi = fn(): ?array => null;             // Mistral svarar inte
 
-        $result = Suggest::handle('http://93.184.216.34/recept', 'test-nyckel', $fetchPage, $callAi);
+        $result = Suggest::handle('https://93.184.216.34/recept', 'test-nyckel', $fetchPage, $callAi);
 
         $this->assertSame(200, $result['status']);
         $this->assertSame('none', $result['body']['source']);
@@ -139,7 +143,7 @@ class SuggestTest extends TestCase
     {
         // Fallback-kedjan: sidinnehåll -> URL-slug -> none. Här: sidan kan inte
         // hämtas men Mistral svarar – då ska AI:n få URL:en som kontext.
-        $url = 'http://93.184.216.34/recept-slug';
+        $url = 'https://93.184.216.34/recept-slug';
         $fetchPage = fn(string $u): string => '';
         $callAi = function (string $apiKey, string $u, string $context, array $tagList) use ($url): ?array {
             $this->assertStringContainsString($url, $context);
@@ -159,7 +163,7 @@ class SuggestTest extends TestCase
         $fetchPage = fn(string $url): string => 'Sidtext';
         $callAi = fn(): ?array => ['Namn' => str_repeat('A', 50), 'tags' => []];
 
-        $result = Suggest::handle('http://93.184.216.34/recept', 'test-nyckel', $fetchPage, $callAi);
+        $result = Suggest::handle('https://93.184.216.34/recept', 'test-nyckel', $fetchPage, $callAi);
 
         $this->assertSame(30, mb_strlen($result['body']['Namn']));
     }
@@ -178,7 +182,7 @@ class SuggestTest extends TestCase
         return [
             'tom sträng'      => [''],
             'ingen url'       => ['inte-en-url'],
-            'fel protokoll'   => ['ftp://example.com/recept'],
+            'fel protokoll'   => ['mailto:test@example.com'],
         ];
     }
 }

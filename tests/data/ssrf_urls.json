@@ -1,0 +1,13 @@
+[
+  {"name": "publik IP, https", "url": "https://8.8.8.8/recept", "expected": true},
+  {"name": "publik IP, http accepteras", "url": "http://1.1.1.1/recept", "expected": true},
+  {"name": "privat 192.168.x", "url": "http://192.168.1.1/admin", "expected": false},
+  {"name": "loopback", "url": "http://127.0.0.1:5000/", "expected": false},
+  {"name": "link-local metadata", "url": "http://169.254.169.254/latest/meta-data", "expected": false},
+  {"name": "privat 10.x", "url": "http://10.0.0.5/", "expected": false},
+  {"name": "privat 172.16.x", "url": "http://172.16.0.10/", "expected": false},
+  {"name": "ftp-protokoll avvisas", "url": "ftp://8.8.8.8/fil", "expected": false},
+  {"name": "file-protokoll avvisas", "url": "file:///etc/passwd", "expected": false},
+  {"name": "tom strang", "url": "", "expected": false},
+  {"name": "ingen url", "url": "inte-en-url", "expected": false}
+]

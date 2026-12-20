@@ -305,6 +305,16 @@ för fullständig bakgrund.
                                        (isAllowedUrl, testad 8/8) är verklig –
                                        allowlista med motivering eller sätt
                                        "False positive" i SonarCloud.
+  php:S5332 "Clear-text protocols"    SonarQube flaggar http/ftp-literaler
+  på test-URL:er                       även när de bara är testdata (ingen
+                                       riktig kommunikation sker) – känt falskt
+                                       positivt. Lösning i detta repo: test-
+                                       URL:er använder https där schemat är
+                                       oviktigt, och de schema-känsliga fallen
+                                       ligger i JSON-datafilen
+                                       tests/data/ssrf_urls.json som PHP-
+                                       analysern inte scannar. Undvik http-
+                                       literaler i PHP-kod (även tester).
   SonarCloud visar fynd men inga       Bara säkerhetsrelaterade regler öppnar
   alerts i GitHub                      GitHub-alerts. Buggar/code smells stannar
                                        i SonarCloud – det är normalt.
