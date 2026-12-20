@@ -39,6 +39,9 @@ SÅ HÄR GÖR DU (enklast via File Station):
   5. Öppna mappen receptlista-runner.
   6. På din Mac: öppna Finder och gå till
      /Users/andreas/repos/ReceptLista/deploy-runner
+     OBS: Finder DÖLJER filer som börjar med punkt som standard –
+     tryck Cmd+Skift+. (punkt) i Finder-fönstret för att visa dolda
+     filer, annars syns inte .env.example!
   7. Markera de 4 filerna (Dockerfile, entrypoint.sh,
      docker-compose.yml, .env.example) och dra dem till File Station-
      fönstret (eller klicka Upload -> Upload file och välj dem).
@@ -49,8 +52,12 @@ ALTERNATIV via Terminal på Macen (om du föredrar det):
   sudo mkdir -p /volume1/docker/receptlista-runner
   sudo chown -R admin:users /volume1/docker/receptlista-runner
   exit
-  scp /Users/andreas/repos/ReceptLista/deploy-runner/* \
+  scp -r /Users/andreas/repos/ReceptLista/deploy-runner/. \
       admin@<NAS-IP>:/volume1/docker/receptlista-runner/
+  OBS: "/." på slutet betyder "hela mappens INNEHÅLL" och tar med
+  dolda filer. Använd INTE "deploy-runner/*" med stjärna – skalets *
+  matchar INTE filer som börjar med punkt, så .env.example skulle
+  missas!
 
 SÅ HÄR VET DU ATT STEGET FUNGERADE:
   I File Station, inne i /volume1/docker/receptlista-runner, ser du
