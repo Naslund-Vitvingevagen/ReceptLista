@@ -118,10 +118,12 @@ SONARQUBE CLOUD – PHP- OCH JS-ANALYS (tillagt 2026-12):
   gav 13 alerts: elva åtgärdades i koden (bl.a. SSRF-skydd som validerar
   varje redirect-hopp i ReceptIngredienser.php/suggest.php, HTTPS-spärr
   på curl i entrypoint.sh, actions pinnade till commit-SHA, kryptografisk
-  slumpgenerator i mobil.html, explicit COPY i root-Dockerfilen) och två
+  slumpgenerator i mobil.html, explicit COPY i root-Dockerfilen) och tre
   accepterades i .github/accepted-vulnerabilities.json (#2 dynamisk SQL
   som byggs av whitelistade delar – falskt positivt, #13 root i
-  Dockerfile – medvetet designval; se posternas reason-fält).
+  Dockerfile – medvetet designval, #14 SSRF där validering finns per
+  request-hopp men Sonars statiska analys inte kan följa egna
+  valideringsfunktioner; se posternas reason-fält).
 
 ----------------------------------------------------------------------
 2. SÄKERHETSGRINDEN – SÅ FUNGERAR "ACCEPTERAT"

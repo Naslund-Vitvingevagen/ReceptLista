@@ -40,6 +40,13 @@
       "reason": "docker:S6471 (container som root) – medvetet designval. deploy-runner/Dockerfile: containern startar som root ENDAST för setup (skapa användare med NAS:ens http-uid, ladda ner runner); entrypoint.sh droppar privilegierna med gosu innan runner och all jobbkod startar, och compose sätter no-new-privileges:true. Root-Dockerfilen i repo-roten används endast för lokal dev-miljö på utvecklingsdatorn (docker-compose.yml), aldrig på NAS:en eller i CI.",
       "accepted_by": "andreas",
       "date": "2026-12-20"
+    },
+    {
+      "type": "code-scanning",
+      "number": 14,
+      "reason": "phpsecurity:S5144 (SSRF) – validering FINNS men Sonars taint-analys känner inte igen egna valideringsfunktioner (enligt SonarSource:s utvecklare räknas bara filter_var: s RETURVÄRDE som säkert, inte den kontrollerade variabeln). Koden validerar VARJE request inklusive varje redirect-hopp med ReceptIngredienser::isAllowedUrl() (endast http/https + publik IP via FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE) i både src/ReceptIngredienser.php::fetchPageText och public/api/suggest.php::fetchPageText. Funktionstestat 2026-12-20: 8/8 korrekta fall (192.168.x, 127.x, 10.x, 169.254.x, ftp:, file: blockeras; publika https-sajter tillåts). Kvarvarande teoretisk risk: DNS rebinding (valideringen och curl:s egen DNS-upplösning är separata uppslag) – accepterad eftersom URL:er matas in av ägaren själv på en hemma-NAS. Kan alternativt avfärdas som False positive i GitHub:s UI.",
+      "accepted_by": "andreas",
+      "date": "2026-12-20"
     }
   ]
 }
