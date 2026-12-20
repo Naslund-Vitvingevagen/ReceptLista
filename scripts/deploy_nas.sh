@@ -63,10 +63,20 @@ cd "$CODE_DIR"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
 
 # --- Rättigheter (PHP på NAS:en kör som användaren "http") -------------------
-chown -R "$HTTP_UID:$HTTP_GID" "$CODE_DIR" "$WEB_DIR"
+# Non-root-design: runnern kör som HTTP_UID (= http på NAS:en), så filerna
+# den skriver ägs redan av http på hosten – chown behövs inte (och skulle
+# misslyckas som icke-root). Root-läget stöds fortfarande, t.ex. vid
+# manuell körning via SSH med sudo.
+if [[ $(id -u) -eq 0 ]]; then
+  chown -R "$HTTP_UID:$HTTP_GID" "$CODE_DIR" "$WEB_DIR"
+fi
 chmod -R u+rwX,go+rX "$CODE_DIR" "$WEB_DIR"
 # .env innehåller lösenord – ägaren (http) ska kunna läsa, ingen annan.
-[[ -f "$CODE_DIR/.env" ]] && chmod 640 "$CODE_DIR/.env"
+# (if-sats i stället för && – en falsk [[ ]] under set -e skulle annars
+# avsluta skriptet med felkod.)
+if [[ -f "$CODE_DIR/.env" ]]; then
+  chmod 640 "$CODE_DIR/.env"
+fi
 
 echo "Deploy klar: kod i $CODE_DIR, webroot i $WEB_DIR"
 echo "Om ändringar inte syns direkt i webbläsaren: starta om PHP-paketet på"

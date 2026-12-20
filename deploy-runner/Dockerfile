@@ -3,14 +3,18 @@
 #
 # Innehåll:
 #   - Ubuntu 24.04 som bas
-#   - PHP 8.3 + Composer + rsync + jq  (behövs av scripts/deploy_nas.sh)
+#   - PHP 8.3 + Composer + rsync + jq + gosu  (behövs av deploy-skriptet
+#     respektive entrypoint:ens privilegie-drop)
 #   - GitHub Actions runner laddas NER VID CONTAINERSTART (entrypoint.sh),
 #     inte vid bygge – då får man alltid senaste versionen.
 #
-# Containern kör som root (user: "0:0" i compose) för att deploy-skriptet
-# ska kunna chown:a filer till användaren "http" på NAS:en. Runner tillåter
-# detta uttryckligen via RUNNER_ALLOW_RUNASROOT=1 (verifierat i actions/runner:
-# config.sh vägrar root ANNAT än om variabeln är satt).
+# SÄKERHET (non-root):
+#   Containern startar som root ENDAST för setup i entrypoint.sh (fas 1:
+#   skapa användare med NAS:ens http-uid, ladda ner runner, chown:a
+#   arbetskataloger). Därefter droppar entrypoint privilegierna med gosu
+#   och runner + ALL jobbkod kör som uid HTTP_UID (standard 1026 = http
+#   på NAS:en) – aldrig som root. Därför behövs inte längre
+#   RUNNER_ALLOW_RUNASROOT (som root-versionen krävde).
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -22,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       rsync \
       tar \
       gzip \
+      gosu \
       php-cli \
       php-curl \
       php-mbstring \
@@ -29,9 +34,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       php-xml \
       composer \
     && rm -rf /var/lib/apt/lists/*
-
-# Runner måste få köra som root i containern (se kommentaren ovan).
-ENV RUNNER_ALLOW_RUNASROOT=1
 
 WORKDIR /runner
 COPY entrypoint.sh /runner/entrypoint.sh

@@ -17,11 +17,13 @@ services:
   runner:
     build: .
     container_name: receptlista-runner
-    # Root behövs för att deploy-skriptet ska kunna chown:a till http:http
-    # på NAS:en. Runner tillåter root via RUNNER_ALLOW_RUNASROOT (sätts i
-    # Dockerfile). Begränsa därför vem som får pusha workflows – se
-    # github_actions_NAS_runner_readme.txt avsnittet om säkerhet.
-    user: "0:0"
+    # Ingen "user:"-rad: entrypoint.sh startar som root ENDAST för setup
+    # (fas 1: skapa användare med NAS:ens http-uid, ladda ner runner) och
+    # droppar sedan privilegierna med gosu. Runner + all jobbkod kör som
+    # HTTP_UID (standard 1026 = http på NAS:en) – aldrig som root.
+    # no-new-privileges förhindrar setuid-escalation inne i containern.
+    security_opt:
+      - no-new-privileges:true
     environment:
       REPO_URL: "${REPO_URL:?Sätt REPO_URL i .env}"
       ACCESS_TOKEN: "${ACCESS_TOKEN:?Sätt ACCESS_TOKEN i .env}"
@@ -30,6 +32,8 @@ services:
       EPHEMERAL: "${EPHEMERAL:-true}"
       RUNNER_WORKDIR: "/work"
       # uid/gid för användaren "http" på NAS:en – kolla med: ssh admin@NAS "id http"
+      # RUNNERN KÖR SOM DENNA ANVÄNDARE (non-root-design): filer den skriver
+      # ägs direkt av http på hosten. Måste matcha "id http" exakt.
       HTTP_UID: "${HTTP_UID:-1026}"
       HTTP_GID: "${HTTP_GID:-1026}"
       TZ: "${TZ:-Europe/Stockholm}"

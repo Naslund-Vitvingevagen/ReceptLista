@@ -239,9 +239,12 @@ SÅ FUNGERAR RUNNER-CONTAINERN (deploy-runner/):
     din PAT (token från GitHub:s UI gäller bara 1 timme – därför används
     PAT i stället), registrerar runnern som EPHEMERAL (tillfällig
     registrering som tas bort efter varje jobb – säkrare) och loopar.
-  - Containern kör som root (behöver chown:a till http på NAS:en). Runner
-    tillåter det uttryckligen via RUNNER_ALLOW_RUNASROOT=1 (verifierat i
-    actions/runner:s källkod: config.sh vägrar root annars).
+  - Containern startar som root ENDAST för setup (entrypoint:ens fas 1:
+    skapa användare med NAS:ens http-uid, ladda ner runner). Därefter
+    droppas privilegierna med gosu – runner + all jobbkod kör som
+    HTTP_UID (på DIN NAS: 1023, se .env), aldrig som root. Filer som
+    skrivs till NAS:en ägs därför direkt av http – ingen chown behövs
+    (deploy-skriptet chown:ar bara om det faktiskt kör som root).
 
 ----------------------------------------------------------------------
 6. SÄKERHET – PUBLIK REPO + RUNNER PÅ DIN NAS (LÄS NOGA)
@@ -325,9 +328,10 @@ PUBLIKT repo måste du därför hålla tungan rätt i mun:
   Runner syns inte som Idle          Fel REPO_URL/ACCESS_TOKEN; kolla
                                      docker compose logs. PAT:en behöver
                                      Administration: read/write på repot
-  deploy failar "permission denied"  Containern kör inte som root
-                                     (user: "0:0" i compose) eller fel
-                                     HTTP_UID/HTTP_GID (kolla: id http)
+  deploy failar "permission denied"  HTTP_UID/HTTP_GID matchar inte
+                                     "id http" på NAS:en (på DIN NAS är
+                                     uid 1023 – sätt dem i .env), eller
+                                     målkatalogerna ägs inte av http
   deploy failar "rsync not found"    Imagen är gammal – bygg om:
                                      docker compose up -d --build
   .env försvann efter deploy          Ska inte hända – .env är exkluderad;

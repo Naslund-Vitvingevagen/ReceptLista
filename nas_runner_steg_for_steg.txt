@@ -14,8 +14,8 @@ FÖRUTSÄTTNINGAR (kolla att dessa är klara först):
       och .env med databasuppgifter ligger i /volume1/webapps/receptdb
   [ ] Container Manager är installerat (du har version 24.0.2-1707)
   [ ] Du vet NAS:ens IP-adress (t.ex. 192.168.1.100)
-  [ ] Du har commit aeaac4e eller senare pushad till GitHub
-      (innehåller deploy-runner/ och alla pipeline-filer)
+  [ ] Senaste main är pushad till GitHub (innehåller deploy-runner/
+      med non-root-design och alla pipeline-filer)
 
 Du behöver: webbläsare (för DSM och GitHub) och gärna Terminal på din
 Mac (för SSH-kommandon). Ersätt <NAS-IP> med din NAS:s IP överallt.
@@ -111,9 +111,13 @@ ifyllda. Docker compose läser denna fil automatiskt vid start.
         Öppna Terminal på Macen:
           ssh admin@<NAS-IP>
           id http
-        Du får t.ex.: uid=1026(http) gid=1026(http) groups=...
+        På DIN NAS visar det uid=1023(http) – du har verifierat 1023.
+        Kontrollera att gid också stämmer med utskriften!
         Notera siffrorna efter uid= och gid=. Skriv exit för att
         logga ut.
+        VIKTIGT: HTTP_UID/HTTP_GID avgör nu också VILKEN ANVÄNDARE
+        runnern kör som (non-root-design) – de måste matcha id http
+        exakt, annars får deploy "permission denied".
 
   3b. Skapa och fyll i .env – välj EN av metoderna:
 
@@ -124,8 +128,8 @@ ifyllda. Docker compose läser denna fil automatiskt vid start.
              REPO_URL=https://github.com/Naslund-Vitvingevagen/ReceptLista
                (ska redan stå rätt – kontrollera stavningen!)
              ACCESS_TOKEN=klistra in github_pat_... från steg 2
-             HTTP_UID=<siffran från id http, t.ex. 1026>
-             HTTP_GID=<siffran från id http, t.ex. 1026>
+             HTTP_UID=<siffran från id http – på din NAS 1023>
+             HTTP_GID=<siffran från id http – kontrollera med id http>
            RUNNER_NAME, RUNNER_LABELS och EPHEMERAL kan stå kvar
            som de är (nas-receptlista, nas, true).
         4. Arkiv -> Spara som -> filnamn: .env  (exakt ".env" – punkt
@@ -140,8 +144,10 @@ ifyllda. Docker compose läser denna fil automatiskt vid start.
           RUNNER_NAME=nas-receptlista
           RUNNER_LABELS=nas
           EPHEMERAL=true
-          HTTP_UID=1026
-          HTTP_GID=1026
+          HTTP_UID=1023
+          HTTP_GID=1023
+        (1023 är din NAS:s http-uid – verifierat. Kontrollera att gid
+        också är 1023 med "id http"; annars sätt gid till det värdet.)
         Avsluta med Ctrl+D. Skriv exit.
 
 SÅ HÄR VET DU ATT STEGET FUNGERADE:
@@ -202,6 +208,19 @@ VERIFIERA ATT DEployen LANDADE RÄTT (efter att deploy-jobbet är grönt):
 
 
 =====================================================================
+SÄKERHETSDESIGN – RUNNERN KÖR INTE SOM ROOT
+=====================================================================
+
+Containern startar som root ENDAST för setup (skapa användare med
+NAS:ens http-uid, ladda ner runner). Därefter droppar entrypoint
+privilegierna med gosu och runner + all jobbkod kör som HTTP_UID
+(på din NAS: 1023 = http). Filer som skrivs till NAS:en ägs direkt
+av http – ingen chown behövs i deploy-skriptet. Compose har dessutom
+no-new-privileges:true som förhindrar setuid-escalation i containern.
+Verifierat lokalt: fas 2 kör som uid 1023, och deploy som icke-root
+ger filer ägda av 1023 med .env orörd (mode 640).
+
+=====================================================================
 OM RÄTTIGHETER PÅ SYNOLOGY – ACL-LAGER vs UNIX-LAGER
 =====================================================================
 
@@ -245,8 +264,9 @@ FELSÖKNING – vanligaste stoppen
                                                - felstavat REPO_URL
                                                - token:en har gått ut (Expiration)
   "denied"/"permission denied" vid deploy      HTTP_UID/HTTP_GID stämmer inte med
-                                               "id http" på din NAS, eller
-                                               containern kör inte som root
+                                               "id http" (på din NAS: uid 1023 –
+                                               sätt i .env), eller målkatalogerna
+                                               på NAS:en ägs inte av http
   Bygget verkar ha fastnat                     Första bygget tar 5-10 min –
                                                vänta och titta i Log-fliken
   Deploy-jobbet startar inte trots Idle-runner  Labeln måste vara exakt "nas"
