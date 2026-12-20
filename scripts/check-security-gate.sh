@@ -91,6 +91,13 @@ check_alerts() { # typ  url  jq-uttryck-som-ger-beskrivning
     return
   fi
 
+  # Validera att body är en JSON-array innan vi parsar – annars skulle jq
+  # kunna döda scriptet tyst under set -e (samma felklass som composer-delen).
+  if ! jq -e 'type == "array"' > /dev/null 2>&1 < "$API_BODY"; then
+    fail "$type: API svarade 200 men med ogiltig JSON: $(head -c 200 "$API_BODY")"
+    return
+  fi
+
   local count
   count=$(jq 'length' "$API_BODY")
   if [[ "$count" == "0" ]]; then
@@ -143,10 +150,13 @@ check_composer_audit() {
   local out status
   set +e
   # --no-abandoned: övergivna paket är inte sårbarheter. Flaggan finns i
-  # Composer >= 2.7; äldre versioner får köra utan den.
+  # Composer >= 2.7; kör fallback utan flaggan om den inte känns igen.
   out=$(composer audit --locked --no-interaction --format=json --no-abandoned 2>&1)
   status=$?
-  if [[ $status -ne 0 ]] && grep -q "unknown option\|Does not exist\|ambiguity" <<< "$out"; then
+  # VIKTIGT: grep måste vara skiftlägesOKÄNSLIG (-i) – Composers felmeddelande
+  # skriver "does not exist" med litet d (verifierat 2026-12). Med stort D
+  # matchade fallback:en aldrig, vilket ledde till nästa bugg nedan.
+  if [[ $status -ne 0 ]] && grep -qi "does not exist\|unknown option\|ambiguity" <<< "$out"; then
     out=$(composer audit --locked --no-interaction --format=json 2>&1)
     status=$?
   fi
@@ -157,21 +167,33 @@ check_composer_audit() {
     return
   fi
 
+  # Validera att utdata är JSON INNAN vi parsar. Utan detta dör scriptet
+  # TYST med exit 5 (jq:s felkod för icke-JSON) under set -e om composer
+  # skriver ett felmeddelande i stället för JSON – exakt det som hände i
+  # körningen 2026-12-20. Nu syns råtexten i loggen i stället.
+  if ! jq -e . > /dev/null 2>&1 <<< "$out"; then
+    fail "composer audit: exit $status och utdata var INTE JSON. Råtext från composer:"
+    sed 's/^/  | /' <<< "$out" | head -20
+    return
+  fi
+
   # Plocka ut advisory-id:n (GHSA-.... / CVE-.... / PKSA-...) GRUPPERAT per
   # råd – ett råd kan ha både ett GHSA-id och ett CVE-id, och då räcker det
   # att acceptera ETT av id:na i allowlistan. Fungerar oavsett vilken
   # JSON-struktur just din Composer-version skriver ut.
+  # || true: jq får ALDRIG döda scriptet tyst under set -e.
   local rows
   rows=$(jq -c '.. | objects
     | select(has("advisoryId") or has("cve"))
     | [ .. | strings
         | select(test("^(GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|CVE-[0-9]{4}-[0-9]+|PKSA-[a-z0-9-]+)$")) ]
     | unique | select(length > 0)' \
-      <<< "$out" 2>/dev/null)
+      <<< "$out" 2>/dev/null || true)
 
   if [[ -z "$rows" ]]; then
-    # Kunde inte tolka utdata – fail safe med råtexten.
-    fail "composer audit: exit $status men inga advisory-id gick att tolka: $(head -c 300 <<< "$out")"
+    # Kunde inte tolka utdata – fail safe med råtexten synlig i loggen.
+    fail "composer audit: exit $status men inga advisory-id gick att tolka. Råtext:"
+    sed 's/^/  | /' <<< "$out" | head -20
     return
   fi
 
